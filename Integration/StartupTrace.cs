@@ -5,6 +5,9 @@ namespace RecNetPlugin;
 
 internal sealed record StartupTrace(Uri Api, Uri Auth, Uri Accounts, Uri Rooms, Uri Notifications, Uri Cdn)
 {
+    private static readonly string[] RequiredServices =
+        "Accounts AI API Auth Cards CDN Chat Clubs CMS Commerce Data Discovery Econ Geo Images Leaderboard Link Lists Matchmaking Moderation Notifications PlatformNotifications PlayerSettings RoomComments RoomieIntegrations Rooms Storage Strings StringsCDN Studio Thorn Videos WWW".Split(' ');
+
     internal static StartupTrace Read(string body, ClientSettings settings, out string outcome)
     {
         outcome = "invalid service map";
@@ -16,7 +19,7 @@ internal sealed record StartupTrace(Uri Api, Uri Auth, Uri Accounts, Uri Rooms, 
             var root = json.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
                 return null;
-            // Backend 0.10.3 assigns a distinct HTTPS authority to every service.
+            // Backend 0.10.4 assigns a distinct HTTPS authority to every service.
             var origins = new System.Collections.Generic.HashSet<Uri> { settings.Discovery };
             var labels = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
             foreach (var entry in root.EnumerateObject())
@@ -26,6 +29,8 @@ internal sealed record StartupTrace(Uri Api, Uri Auth, Uri Accounts, Uri Rooms, 
                     !origins.Add(origin))
                     return null;
             }
+            foreach (var required in RequiredServices)
+                if (!labels.Contains(required)) return null;
             var match = Origin(root, "Matchmaking");
             if (match == null || !settings.IsMatchOrigin(match))
             {

@@ -8,10 +8,26 @@ namespace RecNetPlugin;
 internal sealed class PhotonTicketCache
 {
     internal const string ConnectionInfo = "/player/connection-info";
-    internal sealed record Credential(string Token, string Subject, long Expires)
+    internal sealed class Credential
     {
+        private readonly string token;
+        internal string Subject { get; }
+        internal long Expires { get; }
+
+        internal Credential(string token, string subject, long expires)
+        {
+            this.token = token;
+            Subject = subject;
+            Expires = expires;
+        }
+
+        internal void AddCustomParameter(Action<string, string> addParameter) =>
+            addParameter("token", token);
+
+        public override string ToString() => "Photon credential [redacted]";
+
         // Photon Realtime serializes AuthGetParameters as string parameter 216.
-        internal string Parameter216 => "token=" + Token;
+        internal string Parameter216 => "token=" + token;
     }
 
     private readonly object gate = new();
@@ -42,7 +58,11 @@ internal sealed class PhotonTicketCache
     internal Credential Get(long now)
     {
         lock (gate)
-            return current != null && current.Expires > now + 5 ? current : null;
+        {
+            if (current != null && current.Expires <= now + 5)
+                current = null;
+            return current;
+        }
     }
 
     private static Credential Read(string response, ClientSettings settings, long now)

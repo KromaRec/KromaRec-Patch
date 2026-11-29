@@ -1,3 +1,13 @@
+# 0.3.2 client integration
+
+- Evict expired credentials on lookup, redact credential formatting and test session renewal followed by fresh connection-info. Add an offline typed Photon SDK check. Verify the staged installer DLL matches the original source hash.
+
+- Validate the complete 0.10.4 service directory and cover missing services in the managed regression.
+- Add a Windows-compatible HTTPS preflight with an optional explicit CA, bounded JSON reads, duplicate checks, redirect rejection and per-stage errors. Add a TLS regression using an isolated backend.
+- Check the backend executable version before the disposable account integration test.
+- Require plugin assembly 0.3.2.0 when staging the installer. Verify the staged assembly identity and compute the payload checksum from the staged DLL.
+- Keep native certificate verification, platform initialization and Photon admission guards in place.
+
 # Changelog
 
 ## 0.3.0 development preview

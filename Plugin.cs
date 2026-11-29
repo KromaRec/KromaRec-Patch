@@ -9,7 +9,7 @@ using UnityEngine.SceneManagement;
 
 namespace RecNetPlugin;
 
-[BepInPlugin(Id, "KromaRec Patch (20230414)", "0.3.1")]
+[BepInPlugin(Id, "KromaRec Patch (20230414)", "0.3.2")]
 public class Plugin : BasePlugin
 {
     internal const string Id = "net.kromarec.patch";

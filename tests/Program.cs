@@ -63,7 +63,16 @@ var jwt = Token(Now + 900);
 var first = cache.Invalidate();
 Check(cache.Complete(first, Response(jwt), settings, Now), "valid ticket");
 Check(cache.Get(Now).Parameter216 == "token=" + jwt && cache.Get(Now).Subject == "123", "custom auth parameter and subject");
+Check(!cache.Get(Now).ToString().Contains(jwt), "credential formatting redacts ticket");
+var added = 0;
+cache.Get(Now).AddCustomParameter((key, value) =>
+{
+    Check(key == "token" && value == jwt, "SDK parameter receives a single raw JWT");
+    added++;
+});
+Check(added == 1, "one custom parameter");
 Check(cache.Get(Now + 895) == null, "expiry margin");
+Check(cache.Get(Now) == null, "expired credential stays evicted after clock rollback");
 var second = cache.Invalidate();
 Check(!cache.Complete(first, Response(jwt), settings, Now) && cache.Get(Now) == null, "ignore stale login callback");
 foreach (var body in new[] { "{", "{}", Response(Token(Now)), Response(Token(Now+900, "wrong")),
@@ -86,12 +95,38 @@ var discovery = JsonSerializer.Serialize(new
 {
     API = "https://api.rec.test", Auth = "https://auth.rec.test", Accounts = "https://accounts.rec.test",
     Matchmaking = "https://MATCH.rec.test:443/", Rooms = "https://rooms.rec.test", CDN = "https://cdn.rec.test",
+    AI = "https://ai.rec.test",
+    Cards = "https://cards.rec.test",
+    Chat = "https://chat.rec.test",
+    Clubs = "https://clubs.rec.test",
+    CMS = "https://cms.rec.test",
+    Commerce = "https://commerce.rec.test",
+    Data = "https://data.rec.test",
+    Discovery = "https://discovery.rec.test",
+    Econ = "https://econ.rec.test",
+    Geo = "https://geo.rec.test",
+    Images = "https://img.rec.test",
+    Leaderboard = "https://leaderboard.rec.test",
+    Link = "https://link.rec.test",
+    Lists = "https://lists.rec.test",
+    Moderation = "https://moderation.rec.test",
+    PlatformNotifications = "https://platformnotifications.rec.test",
+    RoomComments = "https://roomcomments.rec.test",
+    RoomieIntegrations = "https://roomieintegrations.rec.test",
+    Storage = "https://storage.rec.test",
+    Strings = "https://strings.rec.test",
+    StringsCDN = "https://strings-cdn.rec.test",
+    Studio = "https://studio.rec.test",
+    Thorn = "https://thorn.rec.test",
+    Videos = "https://videos.rec.test",
+    WWW = "https://www.rec.test",
     Notifications = "https://notify.rec.test", PlayerSettings = "https://playersettings.rec.test"
 });
 Check(StartupTrace.Read(discovery.Replace("https://auth.rec.test", "https://API.rec.test:443/"), settings, out _) == null,
     "reject shared OAuth and API authority");
 Check(StartupTrace.Read(discovery.Replace("https://cdn.rec.test", settings.Discovery.AbsoluteUri), settings, out _) == null,
     "reject service collision with discovery");
+Check(StartupTrace.Read(discovery.Replace("\"Geo\"", "\"Extra\""), settings, out _) == null, "reject missing Geo service");
 var trace = StartupTrace.Read(discovery, settings, out var outcome);
 Check(trace != null && outcome == "service origins accepted", "discovery map and normalized MatchUrl");
 Check(trace.Label(new Uri("https://api.rec.test/api/versioncheck/v4?v=20230414&marker=secret"), get: true, post: false) == "version" &&

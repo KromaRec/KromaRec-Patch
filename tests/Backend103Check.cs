@@ -46,6 +46,18 @@ internal static class Backend103Check
         if (!cache.Complete(cache.Invalidate(), info, settings, now) ||
             cache.Get(now)?.Subject != player.ToString(System.Globalization.CultureInfo.InvariantCulture))
             throw new Exception("Backend ticket failed client parsing or identity check");
-        Console.WriteLine("PASS: real 0.10.3 directory, local signup, profile and connection-info accepted by managed client logic.");
+        var renewal = new Dictionary<string, string> {
+            ["grant_type"] = "refresh_token",
+            ["refresh_token"] = auth.RootElement.GetProperty("refresh_token").GetString(),
+            ["ver"] = "20230414"
+        };
+        cache.Invalidate();
+        using var refreshed = JsonDocument.Parse(await Fetch("auth", "/connect/token", HttpMethod.Post, form: renewal));
+        var renewedBearer = refreshed.RootElement.GetProperty("access_token").GetString();
+        var renewedInfo = await Fetch("match", PhotonTicketCache.ConnectionInfo, HttpMethod.Get, renewedBearer);
+        if (!cache.Complete(cache.Invalidate(), renewedInfo, settings, now) ||
+            cache.Get(now)?.Subject != player.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            throw new Exception("Fresh connection-info after session refresh was rejected");
+        Console.WriteLine("PASS: real backend directory, local signup, profile and connection-info accepted by managed client logic.");
     }
 }
