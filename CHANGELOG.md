@@ -1,5 +1,6 @@
 # 0.3.2 client integration
 
+- Target backend 0.10.5 in the integration suites, reuse validated discovery origins and add a read-only Windows Schannel diagnostic.
 - Evict expired credentials on lookup, redact credential formatting and test session renewal followed by fresh connection-info. Add an offline typed Photon SDK check. Verify the staged installer DLL matches the original source hash.
 
 - Validate the complete 0.10.4 service directory and cover missing services in the managed regression.

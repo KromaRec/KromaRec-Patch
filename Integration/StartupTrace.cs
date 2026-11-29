@@ -1,5 +1,6 @@
 using System;
 using System.Text.Json;
+using System.Collections.Generic;
 
 namespace RecNetPlugin;
 
@@ -19,47 +20,33 @@ internal sealed record StartupTrace(Uri Api, Uri Auth, Uri Accounts, Uri Rooms, 
             var root = json.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
                 return null;
-            // Backend 0.10.4 assigns a distinct HTTPS authority to every service.
-            var origins = new System.Collections.Generic.HashSet<Uri> { settings.Discovery };
-            var labels = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
+            // Backend 0.10.5 assigns a distinct HTTPS authority to every service.
+            var origins = new HashSet<Uri> { settings.Discovery };
+            var services = new Dictionary<string, Uri>(StringComparer.Ordinal);
             foreach (var entry in root.EnumerateObject())
             {
-                if (!labels.Add(entry.Name) || entry.Value.ValueKind != JsonValueKind.String ||
+                if (entry.Value.ValueKind != JsonValueKind.String ||
                     !ClientSettings.TryParseOrigin(entry.Value.GetString(), out var origin) ||
-                    !origins.Add(origin))
+                    !origins.Add(origin) || !services.TryAdd(entry.Name, origin))
                     return null;
             }
             foreach (var required in RequiredServices)
-                if (!labels.Contains(required)) return null;
-            var match = Origin(root, "Matchmaking");
-            if (match == null || !settings.IsMatchOrigin(match))
+                if (!services.ContainsKey(required)) return null;
+            if (!settings.IsMatchOrigin(services["Matchmaking"]))
             {
                 outcome = "MatchUrl differs from discovery";
                 return null;
             }
 
-            var api = Origin(root, "API");
-            var auth = Origin(root, "Auth");
-            var accounts = Origin(root, "Accounts");
-            var cdn = Origin(root, "CDN");
-            var rooms = Origin(root, "Rooms");
-            var notifications = Origin(root, "Notifications");
-            if (api == null || auth == null || accounts == null || cdn == null ||
-                notifications == null || rooms == null ||
-                Origin(root, "PlayerSettings") == null)
-                return null;
             outcome = "service origins accepted";
-            return new(api, auth, accounts, rooms, notifications, cdn);
+            return new(services["API"], services["Auth"], services["Accounts"], services["Rooms"],
+                       services["Notifications"], services["CDN"]);
         }
         catch (JsonException)
         {
             return null;
         }
     }
-
-    private static Uri Origin(JsonElement map, string key) =>
-        map.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String &&
-        ClientSettings.TryParseOrigin(value.GetString(), out var origin) ? origin : null;
 
     internal bool IsTokenEndpoint(Uri uri) =>
         ClientSettings.SameOrigin(uri, Auth) && uri.AbsolutePath == "/connect/token";

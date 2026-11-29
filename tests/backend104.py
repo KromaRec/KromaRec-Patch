@@ -1,4 +1,4 @@
-"""Run the managed consumer against an extracted, disposable Linux 0.10.4 backend."""
+"""Run the managed consumer against an extracted, disposable Linux backend."""
 import argparse
 import os
 from pathlib import Path
@@ -11,8 +11,8 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("release", type=Path)
 release = parser.parse_args().release.resolve()
 version = subprocess.check_output([release / "bin/kromarec", "--version"], text=True).split()
-if "0.10.4" not in version:
-    raise RuntimeError("Expected backend 0.10.4")
+if version not in (["KromaRec", "0.10.4"], ["KromaRec", "0.10.5"]):
+    raise RuntimeError("Expected backend 0.10.4 or 0.10.5")
 with tempfile.TemporaryDirectory() as work:
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
