@@ -4,7 +4,7 @@ using System.Collections.Generic;
 
 namespace RecNetPlugin;
 
-internal sealed record StartupTrace(Uri Api, Uri Auth, Uri Accounts, Uri Rooms, Uri Notifications, Uri Cdn)
+internal sealed record StartupTrace(Uri Api, Uri Auth, Uri Accounts, Uri Rooms, Uri Notifications, Uri Cdn, Uri Match)
 {
     private static readonly string[] RequiredServices =
         "Accounts AI API Auth Cards CDN Chat Clubs CMS Commerce Data Discovery Econ Geo Images Leaderboard Link Lists Matchmaking Moderation Notifications PlatformNotifications PlayerSettings RoomComments RoomieIntegrations Rooms Storage Strings StringsCDN Studio Thorn Videos WWW".Split(' ');
@@ -32,7 +32,7 @@ internal sealed record StartupTrace(Uri Api, Uri Auth, Uri Accounts, Uri Rooms, 
             }
             foreach (var required in RequiredServices)
                 if (!services.ContainsKey(required)) return null;
-            if (!settings.IsMatchOrigin(services["Matchmaking"]))
+            if (settings.Match != null && !settings.IsMatchOrigin(services["Matchmaking"]))
             {
                 outcome = "MatchUrl differs from discovery";
                 return null;
@@ -40,7 +40,7 @@ internal sealed record StartupTrace(Uri Api, Uri Auth, Uri Accounts, Uri Rooms, 
 
             outcome = "service origins accepted";
             return new(services["API"], services["Auth"], services["Accounts"], services["Rooms"],
-                       services["Notifications"], services["CDN"]);
+                       services["Notifications"], services["CDN"], services["Matchmaking"]);
         }
         catch (JsonException)
         {

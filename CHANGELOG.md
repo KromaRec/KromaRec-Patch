@@ -1,3 +1,9 @@
+# 0.4.0 changes
+
+* The HTTPS service directory can supply the match origin. Existing deployments can keep an explicit MatchUrl including its port. Automatic mode recognizes match traffic only after a valid directory has been received.
+* Discovery reuses the parsed request URI. Optional Harmony TLS observers now live in DiscoveryTlsDiagnostics.cs. The game retains its verifier and the server retains admission authority.
+* The installer accepts the optional origin and verifies the 0.4.0.0 plugin assembly. HTTPS preflight tests exercise both configuration modes.
+
 # 0.3.2 client integration
 
 - Target backend 0.10.5 in the integration suites, reuse validated discovery origins and add a read-only Windows Schannel diagnostic.

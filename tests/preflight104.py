@@ -69,7 +69,14 @@ with tempfile.TemporaryDirectory() as tmp:
                         assert "TLS certificate verification failed" in str(exc)
                     else:
                         raise AssertionError("untrusted certificate accepted")
+                    verify("https://ns.rec.test", ca=str(cert))
                     verify("https://ns.rec.test", "https://match.rec.test", str(cert))
+                    try:
+                        verify("https://ns.rec.test", "https://match.rec.test:8443", str(cert))
+                    except ValueError as exc:
+                        assert "Matchmaking differs" in str(exc)
+                    else:
+                        raise AssertionError("conflicting MatchUrl accepted")
             finally:
                 proxy.shutdown()
                 thread.join()

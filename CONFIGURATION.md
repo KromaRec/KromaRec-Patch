@@ -7,7 +7,7 @@ Edit `BepInEx/config/net.kromarec.patch.cfg` as BepInEx INI with unquoted values
 | `General.Enabled` | `true` | Enables KromaRec hooks for this game process. |
 | `General.Debug` | `false` | Enables allowlisted startup and account routes, HTTP result codes, numeric room and instance IDs, and generic Unity scene diagnostics. |
 | `Backend.BaseUrl` | `https://ns.rec.test` | HTTPS discovery origin. Discovery advertises the individual service URLs. |
-| `Backend.MatchUrl` | `https://match.rec.test` | Exact HTTPS origin used to recognize the match service, including its port. |
+| `Backend.MatchUrl` | `https://match.rec.test` | Optional. Leave empty to read Matchmaking from the validated HTTPS directory. A configured value must match the advertised origin including port. |
 | `Photon.NameServerHost` | `127.0.0.1` | Luxon NameServer DNS name or IPv4 address. Use the address reachable from this Windows machine. |
 | `Photon.NameServerPort` | `5058` | UDP port. |
 | `Photon.Region` | `us` | Lowercase region matching both KromaRec and Luxon. |

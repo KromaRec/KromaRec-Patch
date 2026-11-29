@@ -11,7 +11,7 @@ internal sealed record ClientSettings(Uri Discovery, Uri Match, string NameServe
                                          string region, string appId)
     {
         var discovery = ParseOrigin(backend, "Backend.BaseUrl");
-        var matchOrigin = ParseOrigin(match, "Backend.MatchUrl");
+        var matchOrigin = string.IsNullOrEmpty(match) ? null : ParseOrigin(match, "Backend.MatchUrl");
         if (Uri.CheckHostName(host) != UriHostNameType.Dns &&
             !(IPAddress.TryParse(host, out var ip) && ip.AddressFamily == AddressFamily.InterNetwork &&
               host == ip.ToString()))
@@ -38,9 +38,9 @@ internal sealed record ClientSettings(Uri Discovery, Uri Match, string NameServe
         uri.Port is >= 1 and <= 65535 && uri.UserInfo.Length == 0 && uri.PathAndQuery == "/" &&
         uri.Fragment.Length == 0 && !value.Contains('@') && !value.Contains('\\');
 
-    internal string RewriteDiscovery(string original)
+    internal string RewriteDiscovery(Uri uri)
     {
-        if (!Uri.TryCreate(original, UriKind.Absolute, out var uri) ||
+        if (uri == null || !uri.IsAbsoluteUri ||
             !string.Equals(uri.Host, "ns.rec.net", StringComparison.OrdinalIgnoreCase) ||
             uri.UserInfo.Length != 0 || uri.Scheme is not ("https" or "http"))
             return null;
@@ -52,7 +52,8 @@ internal sealed record ClientSettings(Uri Discovery, Uri Match, string NameServe
         request.Scheme == Uri.UriSchemeHttps && request.UserInfo.Length == 0 &&
         request.Port == origin.Port && string.Equals(request.IdnHost, origin.IdnHost, StringComparison.OrdinalIgnoreCase);
 
-    internal bool IsMatchOrigin(Uri uri) => SameOrigin(uri, Match);
+    internal bool IsMatchOrigin(Uri uri, Uri discovered = null) =>
+        (Match ?? discovered) is Uri expected && SameOrigin(uri, expected);
 
     internal bool IsKromaRecAuth(string appId, string endpoint) =>
         string.Equals(appId, AppId, StringComparison.OrdinalIgnoreCase) || IsNameServer(endpoint);

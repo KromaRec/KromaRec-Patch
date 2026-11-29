@@ -13,10 +13,10 @@ if (args.Length == 2 && args[0] == "--disposable-loopback-port")
 var settings = ClientSettings.Parse("https://ns.rec.test:8443", "https://match.rec.test",
     "127.0.0.1", 5058, "us", App);
 
-Check(settings.RewriteDiscovery("https://NS.rec.net/v1/a%2Fb?x=%2B&x=b") ==
+Check(settings.RewriteDiscovery(new Uri("https://NS.rec.net/v1/a%2Fb?x=%2B&x=b")) ==
       "https://ns.rec.test:8443/v1/a%2Fb?x=%2B&x=b", "preserves path/query and configured port");
-Check(settings.RewriteDiscovery("https://ns.rec.net.evil/") == null &&
-      settings.RewriteDiscovery("https://a@ns.rec.net/") == null, "exact discovery host");
+Check(settings.RewriteDiscovery(new Uri("https://ns.rec.net.evil/")) == null &&
+      settings.RewriteDiscovery(new Uri("https://a@ns.rec.net/")) == null, "exact discovery host");
 Check(settings.IsMatchOrigin(new Uri("https://match.rec.test/player/connection-info")) &&
       !settings.IsMatchOrigin(new Uri("https://match.rec.test:8443/player/connection-info")) &&
       !settings.IsMatchOrigin(new Uri("http://match.rec.test/player/connection-info")), "exact match HTTPS origin");
@@ -129,6 +129,13 @@ Check(StartupTrace.Read(discovery.Replace("https://cdn.rec.test", settings.Disco
 Check(StartupTrace.Read(discovery.Replace("\"Geo\"", "\"Extra\""), settings, out _) == null, "reject missing Geo service");
 var trace = StartupTrace.Read(discovery, settings, out var outcome);
 Check(trace != null && outcome == "service origins accepted", "discovery map and normalized MatchUrl");
+var automatic = ClientSettings.Parse("https://ns.rec.test:8443", "", "127.0.0.1", 5058, "us", App);
+var directory = StartupTrace.Read(discovery.Replace(":443/", ":444/"), automatic, out outcome);
+var advertised = new Uri("https://match.rec.test:444/player/connection-info");
+Check(directory != null && !automatic.IsMatchOrigin(advertised) &&
+      automatic.IsMatchOrigin(advertised, directory.Match) &&
+      !automatic.IsMatchOrigin(new Uri("https://match.rec.test/"), directory.Match) &&
+      !settings.IsMatchOrigin(advertised, directory.Match), "match discovery, port and explicit override");
 Check(trace.Label(new Uri("https://api.rec.test/api/versioncheck/v4?v=20230414&marker=secret"), get: true, post: false) == "version" &&
       trace.Label(new Uri("https://cdn.rec.test/config/LoadingScreenTipData"), get: true, post: false) == "cdn-bootstrap" &&
       trace.Label(new Uri("https://accounts.rec.test/account/me"), get: true, post: false) == "account" &&

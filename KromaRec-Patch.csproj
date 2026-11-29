@@ -4,7 +4,7 @@
         <TargetFramework>net6.0</TargetFramework>
         <AssemblyName>KromaRec.Patch</AssemblyName>
         <Product>KromaRec Patch for Rec Room 20230414</Product>
-        <Version>0.3.2</Version>
+        <Version>0.4.0</Version>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <LangVersion>10.0</LangVersion>
         <RootNamespace>RecNetPlugin</RootNamespace>

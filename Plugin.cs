@@ -9,7 +9,7 @@ using UnityEngine.SceneManagement;
 
 namespace RecNetPlugin;
 
-[BepInPlugin(Id, "KromaRec Patch (20230414)", "0.3.2")]
+[BepInPlugin(Id, "KromaRec Patch (20230414)", "0.4.0")]
 public class Plugin : BasePlugin
 {
     internal const string Id = "net.kromarec.patch";
@@ -25,7 +25,7 @@ public class Plugin : BasePlugin
         var enabled = Config.Bind("General", "Enabled", true, "Enable the KromaRec client integration.");
         Debug = Config.Bind("General", "Debug", false, "Log route categories, status codes and Photon stages.");
         var backend = Config.Bind("Backend", "BaseUrl", "https://ns.rec.test", "RecNet discovery HTTPS origin.");
-        var match = Config.Bind("Backend", "MatchUrl", "https://match.rec.test", "Match service HTTPS origin.");
+        var match = Config.Bind("Backend", "MatchUrl", "", "Optional match HTTPS origin. Leave empty to use the validated discovery directory.");
         var host = Config.Bind("Photon", "NameServerHost", "127.0.0.1", "Luxon NameServer DNS name or IPv4 address.");
         var port = Config.Bind("Photon", "NameServerPort", 5058, "Luxon NameServer UDP port.");
         var region = Config.Bind("Photon", "Region", "us", "Luxon region.");

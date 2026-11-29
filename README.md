@@ -2,7 +2,7 @@
 
 BepInEx 6 IL2CPP and HarmonyX plugin for a user-owned Rec Room 20230414 Windows x64 installation. It adapts RecFlare patch commit [68f42eb](https://github.com/recflare/patch/tree/68f42eb6614e4fa788603bc0dd8124527c382e30) and the KromaRec 0.7.0 Photon ticket overlay.
 
-The 0.3.2 integration targets KromaRec 0.10.5 with patched Luxon 1.5. Read the [current verification](../verification-0.3.2.md), [Windows checklist](../NEXT_STEPS.md) and [TLS troubleshooting](../TLS-TRUST.md). The game owns discovery TLS and platform initialization. Native Photon admission remains guarded.
+The 0.4.0 integration targets KromaRec 0.10.5 with patched Luxon 1.5. Read the [current verification](../verification-0.4.0.md), [Windows checklist](../NEXT_STEPS.md) and [TLS troubleshooting](../TLS-TRUST.md). The game owns discovery TLS and platform initialization. Native Photon admission remains guarded.
 
 - [First Windows build](NEXT_STEPS.md)
 - [Build](BUILDING.md)

@@ -25,10 +25,12 @@ def unique_fields(pairs):
 
 
 def https_origin(value):
+    if not isinstance(value, str) or "\\" in value:
+        raise ValueError("expected a bare HTTPS origin")
     parsed = urlsplit(value)
     if (parsed.scheme != "https" or not parsed.hostname or parsed.username is not None
             or parsed.password or parsed.path not in ("", "/")
-            or parsed.query or parsed.fragment):
+            or parsed.port == 0 or parsed.query or parsed.fragment):
         raise ValueError("expected a bare HTTPS origin")
     host = parsed.hostname.lower()
     if ":" in host:
@@ -36,7 +38,7 @@ def https_origin(value):
     return "https://" + host + (f":{parsed.port}" if parsed.port not in (None, 443) else "")
 
 
-def verify(nameserver, match, ca=None):
+def verify(nameserver, match=None, ca=None):
     opener = build_opener(ProxyHandler({}), NoRedirect(), HTTPSHandler(context=ssl.create_default_context(cafile=ca)))
 
     def fetch(origin, route, label, method="GET"):
@@ -69,10 +71,10 @@ def verify(nameserver, match, ca=None):
     labels = "Accounts AI API Auth Cards CDN Chat Clubs CMS Commerce Data Discovery Econ Geo Images Leaderboard Link Lists Matchmaking Moderation Notifications PlatformNotifications PlayerSettings RoomComments RoomieIntegrations Rooms Storage Strings StringsCDN Studio Thorn Videos WWW".split()
     if not isinstance(discovery, dict) or not all(isinstance(discovery.get(key), str) for key in labels):
         raise ValueError("discovery: missing required service origin")
-    origins = {key: https_origin(discovery[key]) for key in labels}
-    if len(set(origins.values()) | {https_origin(nameserver)}) != len(labels) + 1:
+    origins = {key: https_origin(value) for key, value in discovery.items()}
+    if len(set(origins.values()) | {https_origin(nameserver)}) != len(origins) + 1:
         raise ValueError("discovery: duplicate service origin")
-    if origins["Matchmaking"] != https_origin(match):
+    if match is not None and origins["Matchmaking"] != https_origin(match):
         raise ValueError("discovery: Matchmaking differs from the Phase 1 MatchUrl")
     status = fetch(origins["API"], "/api/versioncheck/v4?v=20230414", "versioncheck")
     if not isinstance(status, dict) or status.get("VersionStatus") != 0:
@@ -106,7 +108,7 @@ def verify(nameserver, match, ca=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("nameserver", help="Phase 1 Backend.BaseUrl")
-    parser.add_argument("--match-url", required=True, help="Phase 1 Backend.MatchUrl")
+    parser.add_argument("--match-url", help="Optional expected HTTPS Matchmaking origin")
     parser.add_argument("--ca", help="optional trusted CA PEM used for the preflight")
     args = parser.parse_args()
     try:
