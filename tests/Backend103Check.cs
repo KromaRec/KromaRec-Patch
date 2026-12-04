@@ -18,20 +18,20 @@ internal static class Backend103Check
         using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false });
         client.BaseAddress = new Uri($"http://127.0.0.1:{port}");
         async Task<string> Fetch(string host, string path, HttpMethod method, string bearer = null,
-                                 Dictionary<string, string> form = null)
+                                 Dictionary<string, string> form = null, HttpStatusCode expected = HttpStatusCode.OK)
         {
             using var request = new HttpRequestMessage(method, path);
             request.Headers.Host = host + ".rec.test";
             if (bearer != null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
             if (form != null) request.Content = new FormUrlEncodedContent(form);
             using var reply = await client.SendAsync(request);
-            if (reply.StatusCode != HttpStatusCode.OK) throw new Exception($"Backend {host} HTTP {(int)reply.StatusCode}");
+            if (reply.StatusCode != expected) throw new Exception($"Backend {host} HTTP {(int)reply.StatusCode}");
             return await reply.Content.ReadAsStringAsync();
         }
 
         var map = await Fetch("ns", "/", HttpMethod.Get);
         var trace = StartupTrace.Read(map, settings, out var status);
-        if (trace == null || !trace.IsTokenEndpoint(new Uri("https://auth.rec.test/connect/token")))
+        if (trace == null || !trace.IsAccountChange(new Uri("https://auth.rec.test/connect/token")))
             throw new Exception(status);
         var signup = new Dictionary<string, string> {
             ["grant_type"] = "create_account", ["password"] = Guid.NewGuid().ToString("N"), ["ver"] = "20230414"
@@ -58,6 +58,36 @@ internal static class Backend103Check
         if (!cache.Complete(cache.Invalidate(), renewedInfo, settings, now) ||
             cache.Get(now)?.Subject != player.ToString(System.Globalization.CultureInfo.InvariantCulture))
             throw new Exception("Fresh connection-info after session refresh was rejected");
+        Plugin.Settings = settings;
+        var hook = typeof(RecNetPlugin.Patches.SendRequestPatch).GetMethod("Prefix",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+        var discoveryRequest = new BestHTTP.HTTPRequest { Uri = new Il2CppSystem.Uri("https://ns.rec.net/") };
+        hook.Invoke(null, new object[] { discoveryRequest });
+        discoveryRequest.Callback(discoveryRequest, new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = map });
+        var native = new BestHTTP.HTTPRequest { Uri = new Il2CppSystem.Uri("https://match.rec.test/player/connection-info") };
+        hook.Invoke(null, new object[] { native });
+        native.Callback(native, new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = renewedInfo });
+        var peer = new ExitGames.Client.Photon.PhotonPeer { ServerAddress = "127.0.0.1:5058", IsEncryptionAvailable = true };
+        object[] arguments = { peer, app, null, false };
+        var beforeAuth = typeof(RecNetPlugin.Patches.TicketAuth).GetMethod("BeforeAuthenticate",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+        if (!(bool)beforeAuth.Invoke(null, arguments) || arguments[2] is not LCBFGLBDFHG value ||
+            value.User != cache.Get(now).Subject || value.Parameters != cache.Get(now).Parameter216 || value.Mode != AuthMode.Custom)
+            throw new Exception("Live connection-info did not reach the managed Photon adapter.");
+        var change = new BestHTTP.HTTPRequest {
+            Uri = new Il2CppSystem.Uri("https://auth.rec.test/account/me/changepassword"),
+            MethodType = BestHTTP.HTTPMethods.Post
+        };
+        hook.Invoke(null, new object[] { change });
+        using var changed = JsonDocument.Parse(await Fetch("auth", "/account/me/changepassword",
+            HttpMethod.Post, renewedBearer, new() {
+                ["oldPassword"] = signup["password"], ["newPassword"] = Guid.NewGuid().ToString("N")
+            }));
+        if (!changed.RootElement.GetProperty("success").GetBoolean() || Plugin.Tickets.Get(now) != null)
+            throw new Exception("Password change did not invalidate the client ticket");
+        change.Callback(change, new BestHTTP.HTTPResponse { StatusCode = 200 });
+        await Fetch("match", PhotonTicketCache.ConnectionInfo, HttpMethod.Get, renewedBearer,
+            expected: HttpStatusCode.Unauthorized);
         Console.WriteLine("PASS: real backend directory, local signup, profile and connection-info accepted by managed client logic.");
     }
 }

@@ -4,15 +4,16 @@ using System.Collections.Generic;
 
 namespace RecNetPlugin;
 
-internal sealed record StartupTrace(Uri Api, Uri Auth, Uri Accounts, Uri Rooms, Uri Notifications, Uri Cdn, Uri Match)
+internal sealed record StartupTrace(Uri Auth, Uri Match)
 {
+    internal const int MaxBytes = 131072;
     private static readonly string[] RequiredServices =
         "Accounts AI API Auth Cards CDN Chat Clubs CMS Commerce Data Discovery Econ Geo Images Leaderboard Link Lists Matchmaking Moderation Notifications PlatformNotifications PlayerSettings RoomComments RoomieIntegrations Rooms Storage Strings StringsCDN Studio Thorn Videos WWW".Split(' ');
 
     internal static StartupTrace Read(string body, ClientSettings settings, out string outcome)
     {
         outcome = "invalid service map";
-        if (string.IsNullOrEmpty(body) || body.Length > 131072)
+        if (string.IsNullOrEmpty(body) || body.Length > MaxBytes)
             return null;
         try
         {
@@ -39,8 +40,7 @@ internal sealed record StartupTrace(Uri Api, Uri Auth, Uri Accounts, Uri Rooms, 
             }
 
             outcome = "service origins accepted";
-            return new(services["API"], services["Auth"], services["Accounts"], services["Rooms"],
-                       services["Notifications"], services["CDN"], services["Matchmaking"]);
+            return new(services["Auth"], services["Matchmaking"]);
         }
         catch (JsonException)
         {
@@ -48,100 +48,7 @@ internal sealed record StartupTrace(Uri Api, Uri Auth, Uri Accounts, Uri Rooms, 
         }
     }
 
-    internal bool IsTokenEndpoint(Uri uri) =>
-        ClientSettings.SameOrigin(uri, Auth) && uri.AbsolutePath == "/connect/token";
+    internal bool IsAccountChange(Uri uri) =>
+        ClientSettings.SameOrigin(uri, Auth) && uri.AbsolutePath is "/connect/token" or "/account/me/changepassword";
 
-    internal string Label(Uri uri, bool get, bool post)
-    {
-        if (post && IsTokenEndpoint(uri))
-            return "oauth";
-        if (ClientSettings.SameOrigin(uri, Notifications))
-        {
-            if (post && uri.AbsolutePath == "/hub/v1/negotiate")
-                return "notify-negotiate";
-            if (get && uri.AbsolutePath == "/hub/v1")
-                return "notify-hub";
-        }
-        if (ClientSettings.SameOrigin(uri, Rooms))
-            return "rooms";
-        if (post && ClientSettings.SameOrigin(uri, Api) &&
-            uri.AbsolutePath is "/api/PlayerReporting/v1/deviceId" or "/PlayerReporting/v1/deviceId")
-            return "device-id";
-        if (!get)
-            return null;
-        if (ClientSettings.SameOrigin(uri, Api))
-            return uri.AbsolutePath switch
-            {
-                "/api/versioncheck/v4" => "version",
-                "/api/config/v2" => "initial-config",
-                "/api/gameconfigs/v1/all" => "game-config",
-                _ => null
-            };
-        if (ClientSettings.SameOrigin(uri, Accounts) && uri.AbsolutePath == "/account/me")
-            return "account";
-        if (ClientSettings.SameOrigin(uri, Cdn) && uri.AbsolutePath == "/config/LoadingScreenTipData")
-            return "cdn-bootstrap";
-        return null;
-    }
-
-    internal static string MatchLabel(string path)
-    {
-        return path switch
-        {
-            "/matchmake/none" => "startup-match",
-            "/matchmake/dorm" => "dorm-match",
-            "/invite" => "invite",
-            "/player/login" => "session-login",
-            "/player/exclusivelogin" => "session-exclusive-login",
-            "/player/logout" => "session-logout",
-            "/player/verifylock" => "session-verify-lock",
-            "/player/heartbeat" => "session-heartbeat",
-            _ => path.StartsWith("/matchmake/", StringComparison.Ordinal) ? "matchmake" : null
-        };
-    }
-
-    internal static string ResultField(string label) => label switch
-    {
-        "version" => "VersionStatus",
-        "matchmake" or "startup-match" or "dorm-match" or "session-exclusive-login" or "session-heartbeat" => "errorCode",
-        _ => null
-    };
-
-    internal static bool TryResult(string payload, string field, out int code, out (long Room, long Instance)? ids)
-    {
-        code = 0;
-        ids = null;
-        if (string.IsNullOrEmpty(payload) || payload.Length > 32768)
-            return false;
-        try
-        {
-            using var document = JsonDocument.Parse(payload);
-            var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty(field, out var value) ||
-                value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out code))
-                return false;
-            if (field == "errorCode" && code == 0 && root.TryGetProperty("roomInstance", out var instance) &&
-                instance.ValueKind == JsonValueKind.Object &&
-                TryPositiveId(instance, "roomId", out var room) && TryPositiveId(instance, "roomInstanceId", out var id))
-                ids = (room, id);
-            return true;
-        }
-        catch (JsonException)
-        {
-            return false;
-        }
-    }
-
-    private static bool TryPositiveId(JsonElement value, string field, out long id)
-    {
-        id = 0;
-        return value.TryGetProperty(field, out var property) && property.ValueKind == JsonValueKind.Number &&
-            property.TryGetInt64(out id) && id > 0;
-    }
-
-    internal static bool LooksLikeSceneFailure(string message) =>
-        message != null && message.StartsWith("Scene ", StringComparison.OrdinalIgnoreCase) &&
-        (message.Contains("couldn't be loaded", StringComparison.OrdinalIgnoreCase) ||
-         message.Contains("could not be loaded", StringComparison.OrdinalIgnoreCase) ||
-         message.Contains("failed to load", StringComparison.OrdinalIgnoreCase));
 }

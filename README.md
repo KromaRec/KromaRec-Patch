@@ -1,18 +1,15 @@
-# KromaRec Patch for Rec Room 20230414
+# KromaRec-Patch 0.5.0
 
-BepInEx 6 IL2CPP and HarmonyX plugin for a user-owned Rec Room 20230414 Windows x64 installation. It adapts RecFlare patch commit [68f42eb](https://github.com/recflare/patch/tree/68f42eb6614e4fa788603bc0dd8124527c382e30) and the KromaRec 0.7.0 Photon ticket overlay.
+Reviewed Windows x64 source distribution for Rec Room 20230414, BepInEx 6 IL2CPP and the KromaRec 0.10.5 / Luxon 1.5 stack. The plugin builds on RecFlare’s BestHTTP discovery and Photon AppSettings hooks. The package includes the installer source under KromaRecClient. Native acceptance is pending.
 
-The 0.4.0 integration targets KromaRec 0.10.5 with patched Luxon 1.5. Read the [current verification](../verification-0.4.0.md), [Windows checklist](../NEXT_STEPS.md) and [TLS troubleshooting](../TLS-TRUST.md). The game owns discovery TLS and platform initialization. Native Photon admission remains guarded.
+Build the DLL using BUILDING.md. With the game closed install KromaRec.Patch.dll into BepInEx/plugins and copy config/net.kromarec.patch.cfg into BepInEx/config. Keep one active patch. Edit BaseUrl to the discovery HTTPS origin. Leave MatchUrl empty to accept the match service from the directory, or set the same HTTPS origin explicitly. Set NameServerHost to the Luxon endpoint reachable from the gaming PC and use the operator’s region, realtime app ID and UDP port. Restart after configuration changes.
 
-- [First Windows build](NEXT_STEPS.md)
-- [Build](BUILDING.md)
-- [Install](INSTALLATION.md)
-- [Configure](CONFIGURATION.md)
-- [Troubleshoot](TROUBLESHOOTING.md)
-- [Audit and compatibility](COMPATIBILITY.md)
-- [Test results](TEST_RESULTS.md)
-- [Changelog](CHANGELOG-0.3.1.md)
-- [Windows and two-client acceptance](NATIVE-TESTING.md)
-- [Phase 2 backend handoff](BACKEND_REQUIREMENTS.md)
+The game performs account login and renewal. Both explicit and automatic match selection require an accepted discovery directory. Login, refresh, password change and logout invalidate cached credentials at request start. Connection-info must start after all observed session changes complete. The plugin watches discovery and connection-info responses. It allocates a fresh Photon authentication object for each eligible NameServer operation. Master and Game continue using the SDK’s server-issued credentials. Ticket data stays in process memory. The plugin has no polling loop or background HTTP client. General.Debug logs the discovery outcome. DisableTelemetry requests Unity’s exposed analytics settings. The engine can decline them.
 
-The standalone diagnostic builds with .NET 6.0.428. The full Windows build, auth wiring and multiplayer acceptance are pending.
+### HTTPS
+
+Configure DNS for the discovery and advertised service names. Serve the matching certificate and intermediate chain on the reverse proxy. For a private CA, distribute its public root through the deployment’s trusted Windows administrator. Test Windows trust from the gaming PC with scripts/Test-DiscoverySchannel.ps1. Run tools/https_preflight.py against the same deployment using the operator’s public CA PEM if required. The --ca option belongs to the preflight process.
+
+The game uses BestHTTP with its own configured verifier. A successful Windows or Python test establishes only that client’s trust path. A native rejection after both tests pass remains a compatibility blocker. Capture the discovery hostname, certificate chain and first native error. The plugin leaves the transport choice, verifier and platform checks intact.
+
+See verification-0.5.0.md for test coverage and DEVELOPMENT-HANDOFF.md for Windows acceptance.

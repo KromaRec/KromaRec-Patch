@@ -7,6 +7,7 @@ namespace RecNetPlugin;
 
 internal sealed class PhotonTicketCache
 {
+    internal const int MaxBytes = 32768;
     internal const string ConnectionInfo = "/player/connection-info";
     internal sealed class Credential
     {
@@ -50,6 +51,7 @@ internal sealed class PhotonTicketCache
         {
             if (attempt != generation || credential == null)
                 return false;
+            generation++; // Consume each successful response once.
             current = credential;
             return true;
         }
@@ -67,7 +69,7 @@ internal sealed class PhotonTicketCache
 
     private static Credential Read(string response, ClientSettings settings, long now)
     {
-        if (string.IsNullOrEmpty(response) || response.Length > 32768)
+        if (string.IsNullOrEmpty(response) || response.Length > MaxBytes)
             return null;
 
         try

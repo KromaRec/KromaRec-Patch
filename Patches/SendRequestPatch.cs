@@ -1,132 +1,111 @@
 using System;
-using System.Runtime.InteropServices;
 using BestHTTP;
 using HarmonyLib;
 using Il2CppInterop.Runtime;
 
 namespace RecNetPlugin.Patches;
 
+[HarmonyPatch(typeof(HTTPManager), "SendRequestImpl", new[] { typeof(HTTPRequest) })]
 internal static class SendRequestPatch
 {
-    private static volatile StartupTrace services;
+    private static readonly object Gate = new();
+    private static long epoch;
+    private static int pendingSessionChanges;
+    private static StartupTrace directory;
 
-    internal static void Install(Harmony harmony)
-    {
-        var target = AccessTools.DeclaredMethod(typeof(HTTPManager), "SendRequestImpl", new[] { typeof(HTTPRequest) });
-        if (target == null || !target.IsStatic)
-            throw new MissingMethodException("BestHTTP.SendRequestImpl(HTTPRequest)");
-        harmony.Patch(target, prefix: new HarmonyMethod(typeof(SendRequestPatch), nameof(BeforeSend)));
-        if (Plugin.Debug.Value)
-            DiscoveryTlsDiagnostics.Install(harmony);
-    }
-
-    private static void BeforeSend(HTTPRequest __0)
+    private static void Prefix(HTTPRequest __0)
     {
         if (__0?.Uri == null || !Uri.TryCreate(__0.Uri.AbsoluteUri, UriKind.Absolute, out var uri))
             return;
-        var request = __0;
         var settings = Plugin.Settings;
-        var rewritten = settings.RewriteDiscovery(uri);
-        var get = request.MethodType == HTTPMethods.Get;
-        var post = request.MethodType == HTTPMethods.Post;
-        var currentServices = services;
-        var match = settings.IsMatchOrigin(uri, currentServices?.Match);
-        var discovery = get && uri.AbsolutePath == "/" &&
-            (rewritten != null || ClientSettings.SameOrigin(uri, settings.Discovery));
-        var connectionInfo = match && get && uri.AbsolutePath == PhotonTicketCache.ConnectionInfo;
-        var sessionChange = match && post &&
-            uri.AbsolutePath is "/player/logout" or "/player/login" or "/player/exclusivelogin";
-        var oauth = post && currentServices?.IsTokenEndpoint(uri) == true;
-        var label = discovery ? "discovery" : connectionInfo ? "connection-info" : oauth ? "oauth" :
-            match && post ? StartupTrace.MatchLabel(uri.AbsolutePath) : currentServices?.Label(uri, get, post);
-        var debug = Plugin.Debug.Value;
-
-        if (rewritten != null)
-            request.Uri = new Il2CppSystem.Uri(rewritten);
-        if (rewritten != null || discovery || connectionInfo || sessionChange || oauth)
-            request.MaxRedirects = 0;
-        if (connectionInfo)
-            request.DisableCache = true;
-        var attempt = connectionInfo || sessionChange || oauth ? Plugin.Tickets.Invalidate() : 0;
-        if (!connectionInfo && !discovery && !(debug && label != null))
-            return;
-
-        if (debug && discovery)
+        var target = settings.RewriteDiscovery(uri);
+        if (target != null)
         {
-            DiscoveryTlsDiagnostics.LogVerifiers(request);
+            __0.Uri = new Il2CppSystem.Uri(target);
+            uri = new Uri(target);
+            __0.MaxRedirects = 0;
         }
-        if (debug)
-            Plugin.Log.LogInfo($"RecNet {label}: request started.");
-        try
+        bool discovery = __0.MethodType == HTTPMethods.Get && uri.AbsolutePath == "/" &&
+            ClientSettings.SameOrigin(uri, settings.Discovery);
+        long attempt;
+        lock (Gate)
         {
-            var original = request.Callback;
-            request.Callback = DelegateSupport.ConvertDelegate<OnRequestFinishedDelegate>(
-                (Action<HTTPRequest, HTTPResponse>)((req, response) =>
+            bool match = directory != null && ClientSettings.SameOrigin(uri, directory.Match);
+            if (discovery)
+            {
+                directory = null;
+                Plugin.Tickets.Invalidate();
+                attempt = ++epoch;
+            }
+            else if (__0.MethodType == HTTPMethods.Post &&
+                     (directory?.IsAccountChange(uri) == true ||
+                      match && uri.AbsolutePath is "/player/login" or "/player/logout" or "/player/exclusivelogin"))
+            {
+                __0.MaxRedirects = 0;
+                Plugin.Tickets.Invalidate();
+                ObserveSessionChange(__0);
+                return;
+            }
+            else if (__0.MethodType == HTTPMethods.Get && uri.AbsolutePath == PhotonTicketCache.ConnectionInfo &&
+                     (match || settings.IsMatchOrigin(uri)))
+            {
+                __0.MaxRedirects = 0;
+                __0.DisableCache = true;
+                if (!match || pendingSessionChanges != 0) return;
+                attempt = Plugin.Tickets.Invalidate();
+            }
+            else return;
+        }
+        __0.MaxRedirects = 0;
+        __0.DisableCache = true;
+        var original = __0.Callback;
+        __0.Callback = DelegateSupport.ConvertDelegate<OnRequestFinishedDelegate>(
+            (Action<HTTPRequest, HTTPResponse>)((req, resp) =>
+            {
+                try
                 {
-                    try
+                    if (resp?.StatusCode == 200 && resp.Data is { Length: > 0 } data &&
+                        data.Length <= (discovery ? StartupTrace.MaxBytes : PhotonTicketCache.MaxBytes))
                     {
-                        if (debug && discovery && response == null)
+                        if (discovery)
                         {
-                            var error = req.Exception;
-                            var klass = error == null || error.Pointer == IntPtr.Zero
-                                ? IntPtr.Zero : IL2CPP.il2cpp_object_get_class(error.Pointer);
-                            var name = klass == IntPtr.Zero ? null
-                                : Marshal.PtrToStringAnsi(IL2CPP.il2cpp_class_get_name(klass));
-                            var kind = name switch
-                            {
-                                null => "none-or-unavailable",
-                                "TlsFatalAlert" or "TlsFatalAlertReceived" or "SocketException"
-                                    or "IOException" or "AuthenticationException" => name,
-                                _ => "other"
-                            };
-                            Plugin.Log.LogInfo($"RecNet discovery exception type={kind}");
+                            var parsed = StartupTrace.Read(resp.DataAsText, settings, out var outcome);
+                            lock (Gate)
+                                {
+                                    if (epoch != attempt) return;
+                                    directory = parsed;
+                                }
+                            if (Plugin.Debug.Value) Plugin.Log.LogInfo($"RecNet discovery: {outcome}.");
                         }
-                        if (response == null)
-                            Plugin.Log.LogWarning($"RecNet {label}: no response, state={req.State}.");
                         else
-                        {
-                            if (debug || response.StatusCode >= 400)
-                                Plugin.Log.LogInfo($"RecNet {label}: HTTP {response.StatusCode}.");
-                            if (response.StatusCode == 200)
-                            {
-                                if (connectionInfo)
-                                {
-                                    if (!Plugin.Tickets.Complete(attempt, response.DataAsText, settings,
-                                            DateTimeOffset.UtcNow.ToUnixTimeSeconds()))
-                                        Plugin.Log.LogWarning("Photon connection-info ticket rejected or superseded.");
-                                    else if (debug)
-                                        Plugin.Log.LogInfo("Photon connection-info ticket cached in memory.");
-                                }
-                                else if (discovery)
-                                {
-                                    services = StartupTrace.Read(response.DataAsText, settings, out var outcome);
-                                    if (debug)
-                                        Plugin.Log.LogInfo($"RecNet discovery: {outcome}.");
-                                    else if (services == null)
-                                        Plugin.Log.LogWarning($"RecNet discovery: {outcome}.");
-                                }
-                                else if (StartupTrace.ResultField(label) is string field &&
-                                    StartupTrace.TryResult(response.DataAsText, field, out var code, out var ids))
-                                {
-                                    var room = ids is { } pair ? $" room={pair.Room} instance={pair.Instance}" : string.Empty;
-                                    Plugin.Log.LogInfo($"RecNet {label}: result={code}{room}.");
-                                }
-                            }
-                        }
+                            Plugin.Tickets.Complete(attempt, resp.DataAsText, settings,
+                                DateTimeOffset.UtcNow.ToUnixTimeSeconds());
                     }
-                    catch (Exception error)
-                    {
-                        Plugin.Log.LogWarning($"RecNet {label}: response inspection failed ({error.GetType().Name}).");
-                    }
-                    finally
-                    {
-                        original?.Invoke(req, response);
-                    }
-                }));
-        }
-        catch (Exception error)
-        {
-            Plugin.Log.LogWarning($"RecNet {label}: could not attach callback ({error.GetType().Name}).");
-        }
+                }
+                catch (Exception e)
+                {
+                    Plugin.Log.LogWarning($"RecNet response inspection failed ({e.GetType().Name}).");
+                }
+                finally { original?.Invoke(req, resp); }
+            }));
+    }
+
+    // Release before forwarding: login callbacks may synchronously request a ticket.
+    private static void ObserveSessionChange(HTTPRequest request)
+    {
+        var original = request.Callback;
+        bool completed = false;
+        request.Callback = DelegateSupport.ConvertDelegate<OnRequestFinishedDelegate>(
+            (Action<HTTPRequest, HTTPResponse>)((req, resp) =>
+            {
+                lock (Gate)
+                {
+                    if (completed) return;
+                    completed = true;
+                    pendingSessionChanges--;
+                }
+                original?.Invoke(req, resp);
+            }));
+        pendingSessionChanges++;
     }
 }

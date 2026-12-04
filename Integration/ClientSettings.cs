@@ -7,6 +7,8 @@ namespace RecNetPlugin;
 internal sealed record ClientSettings(Uri Discovery, Uri Match, string NameServer, int NamePort,
                                       string Region, string AppId)
 {
+    private readonly string nameServerAddress = $"{NameServer}:{NamePort}";
+
     internal static ClientSettings Parse(string backend, string match, string host, int port,
                                          string region, string appId)
     {
@@ -18,7 +20,7 @@ internal sealed record ClientSettings(Uri Discovery, Uri Match, string NameServe
             throw new ArgumentException("Photon.NameServerHost must be a DNS name or IPv4 address.");
         if (port is < 1 or > 65535)
             throw new ArgumentException("Photon.NameServerPort must be between 1 and 65535.");
-        if (region.Length is < 2 or > 16 || !Array.TrueForAll(region.ToCharArray(),
+        if (region == null || region.Length is < 2 or > 16 || !Array.TrueForAll(region.ToCharArray(),
                 c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '-'))
             throw new ArgumentException("Photon.Region must contain 2–16 lowercase ASCII letters, digits or hyphens.");
         if (!Guid.TryParseExact(appId, "D", out var id) || id == Guid.Empty || id.ToString("D") != appId)
@@ -36,7 +38,11 @@ internal sealed record ClientSettings(Uri Discovery, Uri Match, string NameServe
     internal static bool TryParseOrigin(string value, out Uri uri) =>
         Uri.TryCreate(value, UriKind.Absolute, out uri) && uri.Scheme == Uri.UriSchemeHttps &&
         uri.Port is >= 1 and <= 65535 && uri.UserInfo.Length == 0 && uri.PathAndQuery == "/" &&
-        uri.Fragment.Length == 0 && !value.Contains('@') && !value.Contains('\\');
+        uri.Fragment.Length == 0 && !value.Contains('@') && !value.Contains('\\') &&
+        value.StartsWith("https://", StringComparison.OrdinalIgnoreCase) &&
+        value.AsSpan(8).TrimEnd('/').IndexOfAny('/', '?', '#') < 0 &&
+        !value.EndsWith("//", StringComparison.Ordinal) &&
+        !System.Linq.Enumerable.Any(value, c => char.IsWhiteSpace(c) || char.IsControl(c));
 
     internal string RewriteDiscovery(Uri uri)
     {
@@ -55,9 +61,6 @@ internal sealed record ClientSettings(Uri Discovery, Uri Match, string NameServe
     internal bool IsMatchOrigin(Uri uri, Uri discovered = null) =>
         (Match ?? discovered) is Uri expected && SameOrigin(uri, expected);
 
-    internal bool IsKromaRecAuth(string appId, string endpoint) =>
-        string.Equals(appId, AppId, StringComparison.OrdinalIgnoreCase) || IsNameServer(endpoint);
-
     internal bool IsNameServer(string endpoint) =>
-        string.Equals(endpoint, $"{NameServer}:{NamePort}", StringComparison.OrdinalIgnoreCase);
+        string.Equals(endpoint, nameServerAddress, StringComparison.OrdinalIgnoreCase);
 }

@@ -25,7 +25,8 @@ def unique_fields(pairs):
 
 
 def https_origin(value):
-    if not isinstance(value, str) or "\\" in value:
+    if (not isinstance(value, str) or "\\" in value or "?" in value or "#" in value
+            or any(c.isspace() or ord(c) < 32 for c in value)):
         raise ValueError("expected a bare HTTPS origin")
     parsed = urlsplit(value)
     if (parsed.scheme != "https" or not parsed.hostname or parsed.username is not None

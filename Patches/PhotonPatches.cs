@@ -1,38 +1,30 @@
-using System;
-using System.Reflection;
 using ExitGames.Client.Photon;
 using HarmonyLib;
+using Photon.Realtime;
 
 namespace RecNetPlugin.Patches;
 
-internal static class PhotonPatches
+/**
+    Patches Photon to use the App IDs and server hostname/port specified in the plugin config.
+ */
+// Obfuscated names shift every game build. Re-resolve by signature: the target is the only
+// instance, 0-param method returning Photon.Realtime.AppSettings in Assembly-CSharp.
+// 20230414 build: HPEENKELKDJ.MGKINLFMJLB (was LEALBOODIEE.GBNKOFMAJPA, was GPFPFDBGCEK.AMOHMPKKGHL).
+[HarmonyPatch(typeof(HPEENKELKDJ), "MGKINLFMJLB")]
+public class PhotonPatches
 {
-    private static int reportedGuard;
-    internal static void Install(Harmony harmony)
+    [HarmonyPostfix]
+    private static void Postfix(ref AppSettings __result)
     {
-        var (regular, once) = PhotonBindings.Resolve(Assembly.Load("PhotonRealtime"), typeof(ConnectionProtocol));
-        if (!typeof(PhotonPeer).IsAssignableFrom(regular.DeclaringType))
-            throw new MissingMemberException("20230414 Photon peer inheritance");
-
-        var prefix = new HarmonyMethod(typeof(PhotonPatches), nameof(RequireVerifiedAuth));
-        harmony.Patch(regular, prefix: prefix);
-        harmony.Patch(once, prefix: prefix);
-    }
-
-    private static bool RequireVerifiedAuth(PhotonPeer __instance, string __0, ref bool __result)
-    {
-        var settings = Plugin.Settings;
-        if (!settings.IsKromaRecAuth(__0, __instance.ServerAddress))
-            return true;
-
-        // Both methods are bound, but the auth object's native member roles are still unverified.
-        if (Plugin.Debug.Value)
-            Plugin.Log.LogInfo($"Photon auth-guard: encrypted={__instance.IsEncryptionAvailable}; admission=blocked.");
-        if (System.Threading.Interlocked.Exchange(ref reportedGuard, 1) == 0)
+        if (__result != null)
         {
-            Plugin.Log.LogWarning("KromaRec Photon authentication blocked pending 20230414 auth member verification.");
+            var settings = Plugin.Settings;
+            __result.AppIdRealtime = settings.AppId;
+            __result.FixedRegion = settings.Region;
+            __result.UseNameServer = true;
+            __result.Protocol = ConnectionProtocol.Udp;
+            __result.Server = settings.NameServer;
+            __result.Port = settings.NamePort;
         }
-        __result = false;
-        return false;
     }
 }

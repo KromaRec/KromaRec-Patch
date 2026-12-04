@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory() as tmp:
             thread.start()
             original = socket.getaddrinfo
             def resolve(host, target, *args, **kwargs):
-                if host.endswith(".rec.test"):
+                if host.endswith(".rec.test") or host == "wrong.test":
                     return original("127.0.0.1", proxy.server_port, *args, **kwargs)
                 return original(host, target, *args, **kwargs)
             try:
@@ -69,6 +69,12 @@ with tempfile.TemporaryDirectory() as tmp:
                         assert "TLS certificate verification failed" in str(exc)
                     else:
                         raise AssertionError("untrusted certificate accepted")
+                    try:
+                        verify("https://wrong.test", ca=str(cert))
+                    except ValueError as exc:
+                        assert "TLS certificate verification failed" in str(exc)
+                    else:
+                        raise AssertionError("certificate for the wrong host accepted")
                     verify("https://ns.rec.test", ca=str(cert))
                     verify("https://ns.rec.test", "https://match.rec.test", str(cert))
                     try:

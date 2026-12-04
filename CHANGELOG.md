@@ -1,26 +1,14 @@
-# 0.4.0 changes
+# 0.5.0
 
-* The HTTPS service directory can supply the match origin. Existing deployments can keep an explicit MatchUrl including its port. Automatic mode recognizes match traffic only after a valid directory has been received.
-* Discovery reuses the parsed request URI. Optional Harmony TLS observers now live in DiscoveryTlsDiagnostics.cs. The game retains its verifier and the server retains admission authority.
-* The installer accepts the optional origin and verifies the 0.4.0.0 plugin assembly. HTTPS preflight tests exercise both configuration modes.
+- Restored the reference AppSettings factory hook for Realtime UDP, server, port, region and app ID. Voice and Chat keep their game settings.
+- Replaced the unconditional 0.4.0 authentication rejection with per-operation custom authentication on the configured encrypted NameServer peer.
+- Guarded discovery and ticket callbacks against out-of-order completion. Preserved game callbacks. Restricted redirect handling for discovery and credential endpoints.
+- Reduced the plugin to required network hooks and Unity’s supported telemetry controls. Removed body and query logging.
+- Updated the installer’s required DLL identity and setup version. Serialized installer staging and compilation across concurrent builds.
 
-# 0.3.2 client integration
+## Pre-native review, 2026-12-03
 
-- Target backend 0.10.5 in the integration suites, reuse validated discovery origins and add a read-only Windows Schannel diagnostic.
-- Evict expired credentials on lookup, redact credential formatting and test session renewal followed by fresh connection-info. Add an offline typed Photon SDK check. Verify the staged installer DLL matches the original source hash.
-
-- Validate the complete 0.10.4 service directory and cover missing services in the managed regression.
-- Add a Windows-compatible HTTPS preflight with an optional explicit CA, bounded JSON reads, duplicate checks, redirect rejection and per-stage errors. Add a TLS regression using an isolated backend.
-- Check the backend executable version before the disposable account integration test.
-- Require plugin assembly 0.3.2.0 when staging the installer. Verify the staged assembly identity and compute the payload checksum from the staged DLL.
-- Keep native certificate verification, platform initialization and Photon admission guards in place.
-
-# Changelog
-
-## 0.3.0 development preview
-
-- Resolve both reported 20230414 Photon auth signatures by exact types and parameter lists. Require both before enabling the RecNet integration.
-- Gate KromaRec Photon authentication and defer the settings factory override until the native auth value roles are verified.
-- Add a standalone BepInEx probe, offline interop reports, and regression coverage for method discovery, diagnostic labels, config, ticket lifetime and reconnect callbacks.
-- Remove the inherited EAC readiness and challenge hooks and the CheatManager and DUID overrides.
-- Keep RecNet HTTPS discovery, fixed-route diagnostics, and native Unity scene diagnostics available for startup testing. Photon response and stage diagnostics on this branch await the Windows-specific bindings.
+- Prevented connection-info callbacks overlapping logout, token renewal, login or password rotation from restoring stale credentials.
+- Required successful directory validation with an explicit MatchUrl and rechecked the ticket after constructing the Photon auth argument.
+- Consumed successful ticket responses once and checked raw response size before decoding. Retained only the Auth and Match origins after directory validation.
+- Rejected conflicting depot manifest headers. Added installer staging regressions and a compile-only test using the pinned loader APIs.

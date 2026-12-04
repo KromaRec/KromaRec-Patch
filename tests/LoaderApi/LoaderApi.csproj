@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <AssemblyName>KromaRec.Tests.LoaderApi</AssemblyName>
+    <DefineConstants>$(DefineConstants);LOADER_API_CHECK</DefineConstants>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Plugin.cs;../../Patches/*.cs;../../Integration/*.cs;../HookFixtures.cs;../PhotonBindingFixtures.cs" />
+    <Reference Include="BepInEx.Core" HintPath="$(LoaderPath)/BepInEx.Core.dll" />
+    <Reference Include="BepInEx.Unity.IL2CPP" HintPath="$(LoaderPath)/BepInEx.Unity.IL2CPP.dll" />
+    <Reference Include="0Harmony" HintPath="$(LoaderPath)/0Harmony.dll" />
+    <Reference Include="Il2CppInterop.Runtime" HintPath="$(LoaderPath)/Il2CppInterop.Runtime.dll" />
+  </ItemGroup>
+</Project>
