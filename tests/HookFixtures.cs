@@ -46,8 +46,12 @@ namespace HarmonyLib {
 }
 namespace Il2CppInterop.Runtime {
     internal class DelegateSupport {
-        public static T ConvertDelegate<T>(Delegate callback) where T : Delegate =>
-            (T)callback.Method.CreateDelegate(typeof(T), callback.Target);
+        public static bool FailConversion;
+        public static T ConvertDelegate<T>(Delegate callback) where T : Delegate
+        {
+            if (FailConversion) throw new InvalidOperationException("private-marker");
+            return (T)callback.Method.CreateDelegate(typeof(T), callback.Target);
+        }
     }
 }
 #endif
@@ -72,13 +76,26 @@ namespace RecNetPlugin {
         }
     }
 }
-#else
+#endif
+namespace Analytics { internal class NamespaceCollision {} }
 namespace UnityEngine.Analytics {
-    internal static class PerformanceReporting { public static bool enabled { get; set; } }
+    internal static class PerformanceReporting
+    {
+        internal static bool Unavailable { get; set; }
+        private static bool state;
+        public static bool enabled
+        {
+            get => state;
+            set
+            {
+                if (Unavailable) throw new MissingMethodException();
+                state = value;
+            }
+        }
+    }
     internal static class Analytics {
         public static bool enabled { get; set; }
         public static bool deviceStatsEnabled { get; set; }
         public static bool limitUserTracking { get; set; }
     }
 }
-#endif

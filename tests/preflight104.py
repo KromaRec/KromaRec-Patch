@@ -37,6 +37,11 @@ with tempfile.TemporaryDirectory() as tmp:
                 pass
 
             def do_GET(self):
+                if self.headers["Host"] in ("denied.rec.test", "error.rec.test"):
+                    self.send_response(401 if self.headers["Host"] == "denied.rec.test" else 503)
+                    self.end_headers()
+                    self.wfile.write(b"secret-marker")
+                    return
                 upstream = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
                 try:
                     upstream.request(self.command, self.path, headers={"Host": self.headers["Host"]})
@@ -58,6 +63,10 @@ with tempfile.TemporaryDirectory() as tmp:
             thread.start()
             original = socket.getaddrinfo
             def resolve(host, target, *args, **kwargs):
+                if host == "unknown.test":
+                    raise socket.gaierror("secret-marker")
+                if host == "refused.test":
+                    raise ConnectionRefusedError("secret-marker")
                 if host.endswith(".rec.test") or host == "wrong.test":
                     return original("127.0.0.1", proxy.server_port, *args, **kwargs)
                 return original(host, target, *args, **kwargs)
@@ -66,15 +75,25 @@ with tempfile.TemporaryDirectory() as tmp:
                     try:
                         verify("https://ns.rec.test", "https://match.rec.test")
                     except ValueError as exc:
-                        assert "TLS certificate verification failed" in str(exc)
+                        assert "TLS certificate trust chain failed" in str(exc)
                     else:
                         raise AssertionError("untrusted certificate accepted")
                     try:
                         verify("https://wrong.test", ca=str(cert))
                     except ValueError as exc:
-                        assert "TLS certificate verification failed" in str(exc)
+                        assert "TLS hostname mismatch" in str(exc)
                     else:
                         raise AssertionError("certificate for the wrong host accepted")
+                    for host, reason in [("unknown.test", "DNS resolution failed"),
+                                         ("refused.test", "TCP connection refused"),
+                                         ("denied.rec.test", "authentication required (HTTP 401)"),
+                                         ("error.rec.test", "HTTP error (HTTP 503)")]:
+                        try:
+                            verify("https://" + host, ca=str(cert))
+                        except ValueError as exc:
+                            assert reason in str(exc) and "secret-marker" not in str(exc), str(exc)
+                        else:
+                            raise AssertionError("failure was accepted")
                     verify("https://ns.rec.test", ca=str(cert))
                     verify("https://ns.rec.test", "https://match.rec.test", str(cert))
                     try:

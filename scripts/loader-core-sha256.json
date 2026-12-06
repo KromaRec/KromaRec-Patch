@@ -1,0 +1,9 @@
+{
+  "BepInEx.Core.dll": "25098c1d5d71341c0dc07184a06ce3a43f8c2398249741e31cdd7946d1ab27f2",
+  "BepInEx.Unity.IL2CPP.dll": "d77b1d354f74db1602ed4dc10b4f0ec204387e483672cd5b66a65eda223930d1",
+  "0Harmony.dll": "6c898933b52149e8bcf6722305c7e4d94add47c9e53b364096f91721624c0877",
+  "Il2CppInterop.Common.dll": "6d8df18b3fe8181a4595865a1d85a52dd46ef7cc3f4dbc57a329f5c40a7a22a6",
+  "Il2CppInterop.Runtime.dll": "e4badd01da4a5e6251a040f683f96eb3635e6e4783f761946436ad04471f81f0",
+  "Il2CppInterop.HarmonySupport.dll": "9f3456792abc175753c5b2682dc3c85a79d4a68c4ba6385a4b78966f00b0e1f2",
+  "Mono.Cecil.dll": "769a59793d4b8885bbbfbc5aee8f57a0d4e34d275c56c60c03994309b87f67e9"
+}

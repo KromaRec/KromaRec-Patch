@@ -1,10 +1,18 @@
-# KromaRec-Patch 0.5.0
+# KromaRec-Patch 0.5.1
 
 Reviewed Windows x64 source distribution for Rec Room 20230414, BepInEx 6 IL2CPP and the KromaRec 0.10.5 / Luxon 1.5 stack. The plugin builds on RecFlare’s BestHTTP discovery and Photon AppSettings hooks. The package includes the installer source under KromaRecClient. Native acceptance is pending.
 
-Build the DLL using BUILDING.md. With the game closed install KromaRec.Patch.dll into BepInEx/plugins and copy config/net.kromarec.patch.cfg into BepInEx/config. Keep one active patch. Edit BaseUrl to the discovery HTTPS origin. Leave MatchUrl empty to accept the match service from the directory, or set the same HTTPS origin explicitly. Set NameServerHost to the Luxon endpoint reachable from the gaming PC and use the operator’s region, realtime app ID and UDP port. Restart after configuration changes.
+Run the following in the extracted root after preparing the trusted manifest and game dependencies in BUILDING.md.
 
-The game performs account login and renewal. Both explicit and automatic match selection require an accepted discovery directory. Login, refresh, password change and logout invalidate cached credentials at request start. Connection-info must start after all observed session changes complete. The plugin watches discovery and connection-info responses. It allocates a fresh Photon authentication object for each eligible NameServer operation. Master and Game continue using the SDK’s server-issued credentials. Ticket data stays in process memory. The plugin has no polling loop or background HTTP client. General.Debug logs the discovery outcome. DisableTelemetry requests Unity’s exposed analytics settings. The engine can decline them.
+~~~powershell
+.\build.ps1 -GamePath "C:\Games\KromaRec-20230414"
+~~~
+
+The distributed Launcher 0.3.0 requires a rebuild for 0.5.1. LAUNCHER-INTEGRATION.md explains the included source patch, installation receipt and rollback.
+
+For manual installation, close the game and install KromaRec.Patch.dll into BepInEx/plugins and copy config/net.kromarec.patch.cfg into BepInEx/config only if absent. Keep one active patch. Edit BaseUrl to the discovery HTTPS origin. Leave MatchUrl empty to accept the match service from the directory, or set the same HTTPS origin explicitly. Set NameServerHost to the Luxon endpoint reachable from the gaming PC and use the operator’s region, realtime app ID and UDP port. Restart after configuration changes.
+
+The game performs account login and renewal. Both explicit and automatic match selection require an accepted discovery directory. Login, refresh, password change and logout invalidate cached credentials at request start. Connection-info must start after all observed session changes complete. The plugin watches discovery and connection-info responses. It allocates a fresh Photon authentication object for each eligible NameServer operation. Master and Game continue using the SDK’s server-issued credentials. Ticket data stays in process memory. The plugin has no polling loop or background HTTP client. General.Debug logs discovery and sanitized HTTP outcomes. DisableTelemetry requests Unity’s exposed analytics settings. The engine can decline them.
 
 ### HTTPS
 
@@ -12,4 +20,4 @@ Configure DNS for the discovery and advertised service names. Serve the matching
 
 The game uses BestHTTP with its own configured verifier. A successful Windows or Python test establishes only that client’s trust path. A native rejection after both tests pass remains a compatibility blocker. Capture the discovery hostname, certificate chain and first native error. The plugin leaves the transport choice, verifier and platform checks intact.
 
-See verification-0.5.0.md for test coverage and DEVELOPMENT-HANDOFF.md for Windows acceptance.
+See verification-0.5.1.md for test coverage and NATIVE-TESTING.md for Windows acceptance.

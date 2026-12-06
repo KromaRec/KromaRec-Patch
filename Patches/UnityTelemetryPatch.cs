@@ -1,5 +1,6 @@
 using System;
-using UnityEngine.Analytics;
+using UnityAnalytics = global::UnityEngine.Analytics.Analytics;
+using PerformanceReporting = global::UnityEngine.Analytics.PerformanceReporting;
 
 namespace RecNetPlugin.Patches;
 
@@ -7,18 +8,25 @@ internal static class UnityTelemetryPatch
 {
     internal static void Apply()
     {
-        try
+        // Resolve each optional API inside its own call boundary.
+        TryOptOut(() => PerformanceReporting.enabled = false);
+        TryOptOut(() => UnityAnalytics.deviceStatsEnabled = false);
+        TryOptOut(() => UnityAnalytics.limitUserTracking = true);
+        TryOptOut(() => UnityAnalytics.enabled = false);
+        TryOptOut(() =>
         {
-            PerformanceReporting.enabled = false;
-            Analytics.enabled = false;
-            Analytics.deviceStatsEnabled = false;
-            Analytics.limitUserTracking = true;
-            if (PerformanceReporting.enabled || Analytics.enabled)
-                Plugin.Log.LogWarning("Unity declined the telemetry opt-out.");
-        }
-        catch (Exception e)
+            if (PerformanceReporting.enabled || UnityAnalytics.enabled ||
+                UnityAnalytics.deviceStatsEnabled || !UnityAnalytics.limitUserTracking)
+                Plugin.Log.LogWarning("Unity declined one or more telemetry preferences.");
+        });
+    }
+
+    private static void TryOptOut(Action apply)
+    {
+        try { apply(); }
+        catch (Exception error)
         {
-            Plugin.Log.LogWarning($"Unity opt-out unavailable ({e.GetType().Name}).");
+            Plugin.Log.LogWarning($"Unity opt-out unavailable ({error.GetType().Name}).");
         }
     }
 }

@@ -1,3 +1,10 @@
+# 0.5.1 • 2026-12-06
+
+- Restored the corrected Unity aliases, rediscovery session guard, root build entry point, regression coverage and installer receipts from the prior repair.
+- Isolated optional telemetry controls. Added Harmony teardown, per-lifetime session counters and single-use response forwarding. Moved IL2CPP callback creation outside the session lock.
+- Added recovery for delegate conversion failures, diagnostics for HTTP and trust problems, concurrent duplicate and reset tests, and a verified embedded-source update for Launcher 0.3.0.
+- Versioned the DLL, BepInEx metadata, installer, receipt, log check and test fixtures together. Added hash-checked backup and installer staging recovery.
+
 # 0.5.0
 
 - Restored the reference AppSettings factory hook for Realtime UDP, server, port, region and app ID. Voice and Chat keep their game settings.

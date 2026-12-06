@@ -2,6 +2,19 @@ using System;
 using System.Text;
 using System.Text.Json;
 using RecNetPlugin;
+using UnityAnalytics = global::UnityEngine.Analytics.Analytics;
+using Reporting = global::UnityEngine.Analytics.PerformanceReporting;
+
+UnityAnalytics.enabled = UnityAnalytics.deviceStatsEnabled = Reporting.enabled = true;
+RecNetPlugin.Patches.UnityTelemetryPatch.Apply();
+Check(!UnityAnalytics.enabled && !UnityAnalytics.deviceStatsEnabled && UnityAnalytics.limitUserTracking &&
+    !Reporting.enabled, "Unity opt-out despite Analytics namespace collision");
+
+Reporting.Unavailable = true;
+UnityAnalytics.enabled = true;
+RecNetPlugin.Patches.UnityTelemetryPatch.Apply();
+Check(!UnityAnalytics.enabled, "unavailable performance reporting isolated");
+Reporting.Unavailable = false;
 
 const string App = "7a6eafd9-8a49-47bd-98da-c743525a3e72";
 const long Now = 1700000000;
@@ -223,12 +236,78 @@ ReceiveFresh();
 var change = Start("https://auth.rec.test/account/me/changepassword", BestHTTP.HTTPMethods.Post);
 Check(!Allow() && change.MaxRedirects == 0, "password rotation clears ticket");
 change.Callback(change, null);
+var rediscovery = Start("https://ns.rec.net/");
+var rotating = Start("https://auth.rec.test/connect/token", BestHTTP.HTTPMethods.Post);
+rediscovery.Callback(rediscovery, new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = discovery });
+var blocked = Start("https://match.rec.test/player/connection-info");
+rotating.Callback(rotating, null);
+blocked.Callback(blocked, new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = ticketBody });
+Check(!Allow(), "refresh during rediscovery cannot revive a stale session");
+ReceiveFresh();
 Plugin.Settings = settings;
 var invalidMap = Start("https://ns.rec.net/");
 invalidMap.Callback(invalidMap, new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = "{}" });
 var pinned = Start("https://match.rec.test/player/connection-info");
 pinned.Callback(pinned, new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = ticketBody });
 Check(!Allow(), "explicit match pin cannot override rejected discovery");
+var oldSession = Start("https://auth.rec.test/connect/token", BestHTTP.HTTPMethods.Post);
+var oldDiscovery = Start("https://ns.rec.net/");
+RecNetPlugin.Patches.SendRequestPatch.Reset();
+oldDiscovery.Callback(oldDiscovery, new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = discovery });
+var beforeReload = Start("https://match.rec.test/player/connection-info");
+beforeReload.Callback(beforeReload, new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = ticketBody });
+Check(!Allow(), "reset rejects old directory");
+var reload = Start("https://ns.rec.net/");
+reload.Callback(reload, new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = discovery });
+int beforeDuplicate = callbacks;
+reload.Callback(reload, new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = "{}" });
+Check(callbacks == beforeDuplicate, "discovery completion is single use");
+var currentSession = Start("https://auth.rec.test/connect/token", BestHTTP.HTTPMethods.Post);
+oldSession.Callback(oldSession, null);
+var barred = Start("https://match.rec.test/player/connection-info");
+barred.Callback(barred, new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = ticketBody });
+Check(!Allow(), "old lifetime cannot release a new session barrier");
+currentSession.Callback(currentSession, null);
+ReceiveFresh();
+var denied = Start("https://match.rec.test/player/connection-info");
+denied.Callback(denied, new BestHTTP.HTTPResponse { StatusCode = 401 });
+denied.Callback(denied, new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = ticketBody });
+Check(!Allow(), "duplicate success after denial cannot arm a ticket");
+ReceiveFresh();
+Il2CppInterop.Runtime.DelegateSupport.FailConversion = true;
+var noCapture = Start("https://match.rec.test/player/connection-info");
+noCapture.Callback(noCapture, new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = ticketBody });
+Check(!Allow(), "failed ticket observer invalidates prior credential");
+var unavailable = Start("https://auth.rec.test/connect/token", BestHTTP.HTTPMethods.Post);
+Il2CppInterop.Runtime.DelegateSupport.FailConversion = false;
+unavailable.Callback(unavailable, null);
+var unsafeTicket = Start("https://match.rec.test/player/connection-info");
+unsafeTicket.Callback(unsafeTicket, new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = ticketBody });
+Check(!Allow(), "failed observer requires rediscovery");
+var recovered = Start("https://ns.rec.net/");
+recovered.Callback(recovered, new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = discovery });
+ReceiveFresh();
+var duplicate = Start("https://match.rec.test/player/connection-info");
+var received = new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = ticketBody };
+var oldCount = callbacks;
+System.Threading.Tasks.Parallel.For(0, 32, _ => duplicate.Callback(duplicate, received));
+Check(received.Decodes == 1 && callbacks == oldCount + 1 && Allow(), "concurrent duplicate completion");
+peer.ServerAddress = "127.0.0.1:5056";
+call[2] = null;
+Check(Allow() && call[2] == null, "Game preserves server handoff");
+if (args.Length == 1 && args[0] == "--measure-cache")
+{
+    var watch = new System.Diagnostics.Stopwatch();
+    var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+    for (int i = 0; i < 10000; i++) Plugin.Tickets.Get(now);
+    long baseline = GC.GetAllocatedBytesForCurrentThread();
+    watch.Start();
+    for (int i = 0; i < 1000000; i++)
+        if (Plugin.Tickets.Get(now) == null) throw new Exception("benchmark cache miss");
+    watch.Stop();
+    var allocated = GC.GetAllocatedBytesForCurrentThread() - baseline;
+    Console.WriteLine($"1000000 reads: {watch.Elapsed.TotalMilliseconds:F2} ms, {allocated} bytes");
+}
 Console.WriteLine("PASS: Photon binding discovery, custom auth, config, routing, discovery, and ticket expiry/reconnect.");
 
 static void Check(bool pass, string test)

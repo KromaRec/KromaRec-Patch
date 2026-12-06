@@ -5,7 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Integration/*.cs" />
-    <Compile Include="../Patches/TicketAuth.cs;../Patches/SendRequestPatch.cs;../Patches/PhotonPatches.cs" />
+    <Compile Include="../Patches/*.cs" />
     <Compile Remove="BepInExConfig/**/*.cs;LoaderApi/**/*.cs" />
   </ItemGroup>
 </Project>

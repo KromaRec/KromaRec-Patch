@@ -7,7 +7,7 @@ using HarmonyLib;
 
 namespace RecNetPlugin;
 
-[BepInPlugin(Id, "KromaRec Patch (20230414)", "0.5.0")]
+[BepInPlugin(Id, "KromaRec Patch (20230414)", "0.5.1")]
 public class Plugin : BasePlugin
 {
     internal const string Id = "net.kromarec.patch";
@@ -17,11 +17,14 @@ public class Plugin : BasePlugin
     internal static ConfigEntry<bool> Debug { get; private set; }
     internal static ConfigEntry<bool> DisableTelemetry { get; private set; }
 
+    private Harmony harmony;
+
     public override void Load()
     {
+        if (harmony != null) return;
         Log = base.Log;
         var enabled = Config.Bind("General", "Enabled", true, "Enable the KromaRec client integration.");
-        Debug = Config.Bind("General", "Debug", false, "Log the discovery directory validation result.");
+        Debug = Config.Bind("General", "Debug", false, "Log discovery and sanitized HTTP outcomes.");
         var backend = Config.Bind("Backend", "BaseUrl", "https://ns.rec.test", "RecNet discovery HTTPS origin.");
         var match = Config.Bind("Backend", "MatchUrl", "", "Optional match HTTPS origin. Leave empty to use the validated discovery directory.");
         var host = Config.Bind("Photon", "NameServerHost", "127.0.0.1", "Luxon NameServer DNS name or IPv4 address.");
@@ -47,7 +50,7 @@ public class Plugin : BasePlugin
             return;
         }
 
-        var harmony = new Harmony(Id);
+        harmony = new Harmony(Id);
         try
         {
             Patches.TicketAuth.Install(harmony);
@@ -56,12 +59,29 @@ public class Plugin : BasePlugin
         }
         catch (Exception error)
         {
-            harmony.UnpatchSelf();
+            Unload();
             Log.LogError($"Could not install required hooks ({error.GetType().Name}).");
             return;
         }
         if (DisableTelemetry.Value)
             Patches.UnityTelemetryPatch.Apply();
-        Log.LogInfo("KromaRec 0.5.0 hooks installed.");
+        Log.LogInfo("KromaRec 0.5.1 hooks installed.");
+    }
+
+    public override bool Unload()
+    {
+        if (harmony == null) return true;
+        try
+        {
+            harmony.UnpatchSelf();
+            harmony = null;
+            return true;
+        }
+        catch (Exception error)
+        {
+            Log.LogError($"Hook cleanup failed ({error.GetType().Name}). Restart the game.");
+            return false;
+        }
+        finally { Patches.SendRequestPatch.Reset(); }
     }
 }

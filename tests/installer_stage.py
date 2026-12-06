@@ -16,7 +16,10 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 iss = (root / "KromaRecClient/KromaRecSetup.iss").read_text()
-assert re.search(r"^AppVersion=0\.5\.0$", iss, re.M)
+assert re.search(r"^AppVersion=0\.5\.1$", iss, re.M)
+assert r'Source: "stage\installed.sha256"; DestDir: "{app}\KromaRec-backups"' in iss
+assert "BeforeInstall: BackupPatch; AfterInstall: VerifyInstalledPatch" in iss
+assert "AfterInstall: VerifyReceipt" in iss and "previous.sha256" in iss
 defaults = dict(re.findall(r"((?:Backend|Photon)Page\.Values\[\d+\]) := '([^']*)';", iss))
 expr = iss.split("  Cfg := ", 1)[1].split(";", 1)[0]
 chunks = []
@@ -45,7 +48,7 @@ with tempfile.TemporaryDirectory() as temp:
     shutil.copy(root / "global.json", project)
     (project / "fixture.csproj").write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>'
         '<TargetFramework>net6.0</TargetFramework><AssemblyName>KromaRec.Patch</AssemblyName>'
-        '<Version>0.5.0</Version></PropertyGroup></Project>')
+        '<Version>0.5.1</Version></PropertyGroup></Project>')
     (project / "Marker.cs").write_text("internal class InstallerTestFixture {}")
     subprocess.run(["dotnet", "build", "-c", "Release"], cwd=project, check=True)
     dll = project / "bin/Release/net6.0/KromaRec.Patch.dll"
@@ -63,17 +66,41 @@ with tempfile.TemporaryDirectory() as temp:
                                 capture_output=True, text=True, timeout=100)
         if (result.returncode == 0) != ok:
             raise RuntimeError(result.stdout + result.stderr)
-        return result.stdout.strip()
+        return result.stdout.strip() if ok else result.stdout + result.stderr
     def identity():
         return run(root / "scripts/Test-DepotIdentity.ps1", "-ManifestPath", manifest, "-GamePath", work / "depot")
     def stage(archive, ok=True):
         run(client / "scripts/Build-Installer.ps1", "-PatchDll", dll, "-DepotManifest", manifest,
             "-BepInExZip", archive, "-StageOnly", ok=ok)
     assert identity() == "DEPOT_CORE_FILES_MATCH"
+    def rejected_build(expected):
+        game = work / "depot"
+        def snapshot():
+            return {p: sha(p.read_bytes()) for p in game.rglob("*") if p.is_file()}
+        before = snapshot()
+        message = run(root / "build.ps1", "-GamePath", game, "-ManifestPath", manifest, ok=False)
+        assert expected in message and snapshot() == before, message
+    rejected_build("BepInEx")
+    with zipfile.ZipFile(loader) as archive:
+        for entry in archive.namelist():
+            if entry.startswith("BepInEx/core/"):
+                archive.extract(entry, work / "depot")
+    rejected_build("Missing Interop")
+    interop = work / "depot/BepInEx/interop"
+    interop.mkdir()
+    shutil.copy(dll, interop / "Assembly-CSharp.dll")
+    rejected_build("Invalid generated")
     (work / "depot/UnityPlayer.dll").write_bytes(b"modified")
+    rejected_build("MISMATCH")
     assert identity() == "MISMATCH"
     stage(loader)
     out = client / "stage"
+    assert (out / "installed.sha256").read_text().strip() == "0.5.1 " + sha(dll.read_bytes())
+    marker = out / "previous-stage"
+    marker.write_text("preserved")
+    run(client / "scripts/Build-Installer.ps1", "-PatchDll", dll, "-DepotManifest", manifest,
+        "-BepInExZip", loader, "-Iscc", work / "missing-compiler", ok=False)
+    assert marker.read_text() == "preserved"
     lines = (out / "loader.sha256").read_text().splitlines()
     entries = (out / "loader-files.iss").read_text().splitlines()
     assert len(set(entries)) == len(lines) == len(entries)

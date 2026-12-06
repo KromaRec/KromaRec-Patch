@@ -40,7 +40,11 @@ def https_origin(value):
 
 
 def verify(nameserver, match=None, ca=None):
-    opener = build_opener(ProxyHandler({}), NoRedirect(), HTTPSHandler(context=ssl.create_default_context(cafile=ca)))
+    try:
+        context = ssl.create_default_context(cafile=ca)
+    except OSError:
+        raise ValueError("TLS trust configuration: cannot load CA file") from None
+    opener = build_opener(ProxyHandler({}), NoRedirect(), HTTPSHandler(context=context))
 
     def fetch(origin, route, label, method="GET"):
         try:
@@ -52,18 +56,35 @@ def verify(nameserver, match=None, ca=None):
                     raise ValueError(f"{label}: response exceeds 2 MiB")
                 data = json.loads(body, object_pairs_hook=unique_fields)
         except HTTPError as exc:
-            raise ValueError(f"{label}: HTTP {exc.code}") from None
+            exc.close()
+            category = "authentication required" if exc.code == 401 else (
+                "authorization refused" if exc.code == 403 else "HTTP error")
+            raise ValueError(f"{label}: {category} (HTTP {exc.code})") from None
         except URLError as exc:
             if isinstance(exc.reason, ssl.SSLCertVerificationError):
-                reason = "TLS certificate verification failed"
+                code = exc.reason.verify_code
+                if code in (62, 64):
+                    reason = "TLS hostname mismatch"
+                elif code in (9, 10):
+                    reason = "TLS certificate outside validity period"
+                elif code in (2, 18, 19, 20, 21, 27):
+                    reason = "TLS certificate trust chain failed"
+                else:
+                    reason = f"TLS certificate verification failed (code {code})"
             elif isinstance(exc.reason, socket.gaierror):
                 reason = "DNS resolution failed"
             elif isinstance(exc.reason, ConnectionRefusedError):
                 reason = "TCP connection refused"
+            elif isinstance(exc.reason, ssl.SSLError):
+                reason = "TLS handshake failed"
+            elif isinstance(exc.reason, TimeoutError):
+                reason = "transport timeout"
+            elif isinstance(exc.reason, OSError):
+                reason = "TCP connection failed"
             else:
-                reason = type(exc.reason).__name__
+                reason = "transport error"
             raise ValueError(f"{label}: {reason}") from None
-        except (TimeoutError, UnicodeError, json.JSONDecodeError) as exc:
+        except (OSError, UnicodeError, json.JSONDecodeError, RecursionError) as exc:
             raise ValueError(f"{label}: {type(exc).__name__}") from None
         print(f"HTTP 200 JSON | {label}")
         return data
@@ -76,7 +97,7 @@ def verify(nameserver, match=None, ca=None):
     if len(set(origins.values()) | {https_origin(nameserver)}) != len(origins) + 1:
         raise ValueError("discovery: duplicate service origin")
     if match is not None and origins["Matchmaking"] != https_origin(match):
-        raise ValueError("discovery: Matchmaking differs from the Phase 1 MatchUrl")
+        raise ValueError("discovery: Matchmaking differs from configured MatchUrl")
     status = fetch(origins["API"], "/api/versioncheck/v4?v=20230414", "versioncheck")
     if not isinstance(status, dict) or status.get("VersionStatus") != 0:
         raise ValueError("versioncheck: server does not accept 20230414")
@@ -108,7 +129,7 @@ def verify(nameserver, match=None, ca=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("nameserver", help="Phase 1 Backend.BaseUrl")
+    parser.add_argument("nameserver", help="Backend.BaseUrl")
     parser.add_argument("--match-url", help="Optional expected HTTPS Matchmaking origin")
     parser.add_argument("--ca", help="optional trusted CA PEM used for the preflight")
     args = parser.parse_args()

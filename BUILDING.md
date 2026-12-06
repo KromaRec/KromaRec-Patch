@@ -19,12 +19,23 @@ if ((Get-FileHash $loader -Algorithm SHA256).Hash -ne '616ec7eb06cf11b2a0000e8fc
 Continue with a verified depot. Extract the pinned loader to the game directory and launch the authorized build once, then close it. Confirm BepInEx/interop contains generated Assembly-CSharp.dll, PhotonRealtime.dll and Photon3Unity3D.dll. Keep the generated directory together with its corresponding BepInEx/core.
 
 ~~~powershell
-dotnet --version  # Expected 6.0.428 from this directory
-dotnet run --project tests/ProtocolChecks.csproj -c Release
-if ($LASTEXITCODE) { throw 'Protocol checks failed.' }
-dotnet build KromaRec-Patch.csproj -c Release "-p:GamePath=$game"
-if ($LASTEXITCODE) { throw 'Native build failed.' }
-Get-FileHash .\bin\Release\net6.0\KromaRec.Patch.dll
+$env:KROMAREC_DEPOT_MANIFEST = $manifest
+.\build.ps1 -GamePath "C:\Games\KromaRec-20230414"
+~~~
+
+The wrapper also accepts -ManifestPath. With neither setting it looks for manifest_471711_6426603215211043630.txt in the game root, game\manifest, the patch project root and the manifest directory beside the game directory, in that order. Use only a trusted export from the authorized depot. To obtain just the record with existing Steam access use the following command.
+
+~~~powershell
+.\KromaRecClient\scripts\Get-Game.ps1 -GamePath $game -ManifestDirectory C:\KR\manifest -ManifestOnly
+~~~
+
+Run build.ps1 from a fresh x64 PowerShell process. It verifies the selected SDK, four depot records, seven pinned loader files and three generated assembly identities and their Il2CppInterop.Runtime references. The metadata check rejects unrelated or renamed assemblies. Only trusted local generation establishes their provenance. Keep all generated dependencies, including Unity analytics, BestHTTP and Il2CppSystem. The build uses the entire interop directory. Each test and build failure stops the wrapper. The only success artifact is bin\Release\net6.0\KromaRec.Patch.dll, version 0.5.1.0, with its absolute path and SHA-256 printed together. Ignore artifacts left over from earlier builds after any failure. The build writes under the project and leaves the game directory untouched.
+
+## Optional installer build
+
+Run after the production wrapper succeeds. Keep $manifest and $loader set as above.
+
+~~~powershell
 .\KromaRecClient\scripts\Build-Installer.ps1 -BepInExZip $loader -PatchDll .\bin\Release\net6.0\KromaRec.Patch.dll -DepotManifest $manifest -Iscc 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
 ~~~
 
