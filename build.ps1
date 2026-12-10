@@ -1,17 +1,35 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$GamePath,
-    [string]$ManifestPath
+    [string]$ManifestPath,
+    [string]$ClientPath
 )
 $ErrorActionPreference = 'Stop'
 function Run-DotNet {
     & dotnet @args
     if ($LASTEXITCODE -ne 0) { throw "dotnet $($args[0]) failed ($LASTEXITCODE). See diagnostics above." }
 }
-$GamePath = (Resolve-Path -LiteralPath $GamePath).Path
-if ($ManifestPath) { $ManifestPath = (Resolve-Path -LiteralPath $ManifestPath).Path }
 Push-Location -LiteralPath $PSScriptRoot
 try {
+    $GamePath = (Resolve-Path -LiteralPath $GamePath).Path
+    if ($ManifestPath) { $ManifestPath = (Resolve-Path -LiteralPath $ManifestPath).Path }
+    $relativeConfig = 'config/net.kromarec.patch.cfg'
+    $patchConfig = Join-Path $PSScriptRoot $relativeConfig
+    $clientRoots = if ($PSBoundParameters.ContainsKey('ClientPath')) {
+        $ClientPath
+    } else {
+        Join-Path (Split-Path -Parent $PSScriptRoot) 'KromaRecClient'
+        Join-Path $PSScriptRoot 'KromaRecClient'
+    }
+    $clientConfig = foreach ($root in $clientRoots) {
+        $candidate = Join-Path $root $relativeConfig
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) {
+            (Resolve-Path -LiteralPath $candidate).Path
+            break
+        }
+    }
+    if (!(Test-Path -LiteralPath $patchConfig -PathType Leaf)) { throw "Missing patch configuration: $patchConfig" }
+    if (!$clientConfig) { throw "Missing client $relativeConfig. Specify the KromaRecClient directory with -ClientPath." }
     if (![Environment]::Is64BitProcess) { throw 'Use an x64 PowerShell process and x64 SDK.' }
     if (!(Get-Command dotnet -ErrorAction SilentlyContinue) -or
         !(& dotnet --list-sdks | Where-Object { $_ -match '^6\.0\.428 ' }) -or
@@ -29,7 +47,7 @@ try {
     Run-DotNet run --project tests/ProtocolChecks.csproj -c Release
     & "$PSScriptRoot/tests/Bindings.ps1" -LoaderPath $core
     Run-DotNet build tests/LoaderApi/LoaderApi.csproj -c Release "-p:LoaderPath=$core"
-    foreach ($cfg in @('config/net.kromarec.patch.cfg','KromaRecClient/config/net.kromarec.patch.cfg')) {
+    foreach ($cfg in @($patchConfig, $clientConfig)) {
         Run-DotNet run --project tests/BepInExConfig -c Release "-p:LoaderPath=$core" '--' $cfg
     }
     Write-Host 'Building production DLL from local game Interop.'
