@@ -51,7 +51,7 @@ try {
         Run-DotNet run --project tests/BepInExConfig -c Release "-p:LoaderPath=$core" '--' $cfg
     }
     Write-Host 'Building production DLL from local game Interop.'
-    Run-DotNet build KromaRec-Patch.csproj -c Release -t:Rebuild "-p:GamePath=$game" "-p:LoaderPath=$core"
+    Run-DotNet build KromaRec-Patch.csproj -c Release "-t:Rebuild" "-p:GamePath=$game" "-p:LoaderPath=$core"
     $dll = Get-Item -LiteralPath "$PSScriptRoot/bin/Release/net6.0/KromaRec.Patch.dll"
     $identity = [Reflection.AssemblyName]::GetAssemblyName($dll.FullName)
     if ($identity.Name -cne 'KromaRec.Patch' -or $identity.Version.ToString() -ne '0.5.2.0') {
