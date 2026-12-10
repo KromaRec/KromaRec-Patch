@@ -1,5 +1,16 @@
 # Code audit • 0.5.2
 
+## Manifest-free revision
+
+Source baseline: the 0.5.2 ZIP, SHA-256 9865602f0a1b59a5ff490fa50642c3a5452f450d9179b98be7ce662e2b80f425. Its internal hashes passed before editing. The older findings below describe the preceding revision.
+
+The original build searched multiple directories and stopped before looking at Interop if a depot export was absent. Setup and the Launcher also required the export for local operations. The revised entry points share scripts/Test-LocalGame.ps1. The installer builder embeds depot hashes only on explicit request. An invalid selected record fails verification. Format-only success is reported as unverified depot identity.
+
+The prior metadata reader did not check the BestHTTP hook or the Photon peer hierarchy even though the plugin uses them. The updated reader inspects those bindings before production compilation. Test fixtures cover a missing HTTPRequest argument and a static Photon overload. No production C# plugin source changed. The reviewed diff affects the build and compatibility scripts, installer packaging and destination validation, Launcher management actions and UI, test fixtures and documentation. Game platform launch, certificate validation, HTTP callbacks and ticket handling use the original 0.5.2 implementation.
+
+## Earlier 0.5.2 audit
+
+
 The original 0.5.1 ZIP matched 1afe39e237fa9f7f77a1ba483d7db1bad5013cb3970f0a4f562ff0dc872bbe52 and its internal checksums. Review included the C# production compile list, loader references, regression fixtures, launcher sources, configuration, setup and build scripts. The Steam-specific findings are in STEAM-DEPENDENCY-AUDIT.md.
 
 | Source | Findings and disposition |

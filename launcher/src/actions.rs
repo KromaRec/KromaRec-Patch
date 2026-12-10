@@ -160,11 +160,11 @@ pub fn bind(ui: &Launcher, state: &Rc<RefCell<App>>) {
         let config = s.borrow().config.clone();
         run(
             &ui,
-            "Checking depot hashes…",
-            move || game::verify_record(&config.game_dir, &config.manifest),
-            |ui, ()| {
-                ui.set_game_state("20230414 · verified".into());
-                ui.set_status("Four core files match the selected manifest.".into());
+            "Checking the selected installation…",
+            move || game::verify_local(&config.game_dir, &config.manifest, config.game_dir.join("BepInEx/interop").exists()),
+            |ui, message| {
+                ui.set_game_state("Local check passed".into());
+                ui.set_status(message.into());
             },
         );
     });

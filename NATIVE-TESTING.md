@@ -3,13 +3,13 @@
 ## Standalone management
 
 1. Use a dedicated test profile with Steam closed. Open the rebuilt launcher. Confirm the server check, profile sign-in, restore, logout and settings work independently. Change servers and verify old reviewed destinations and account text clear. Confirm the launcher does not start Steam for these tasks.
-2. Select a local folder without a registered Steam path, then the trusted manifest. Verify file errors on an incomplete copy and a wrong record. With an authorized complete test copy verify the local loader ZIP and repair a missing file. Preserve edited configuration. Never use synthetic wrappers for the real build.
+2. Select a local folder without a registered Steam path, leaving the manifest field empty. Repeat with a trusted record if available. Verify file errors on an incomplete copy and a wrong record. With an authorized complete test copy verify the local loader ZIP and repair a missing file. Preserve edited configuration. Never use synthetic wrappers for the real build.
 3. Confirm Play reports a missing or different registration without executing the selected game directly. Use only an authorized matching registered build for the game tests. Record BLOCKED if the platform cannot supply that context.
 4. Confirm a mismatched receipt or loader fails, then repair using trusted files. An earlier managed rollback must restore the former checksum and config. Test the Inno folder picker with a folder whose name differs from its suggested directory. Check the final plugin path for accidental nesting.
 
 ## Platform-dependent game acceptance
 
-1. Verify the depot, record the loader version and build using BUILDING.md. Confirm the protected game starts through its supported platform flow. Check for the 0.5.2 hook installation line.
+1. Run the local compatibility checks, record the loader version and build using BUILDING.md. Confirm the protected game starts through its supported platform flow. Check for the 0.5.2 hook installation line.
 2. Enable General.Debug, run both trust checks, then confirm the native discovery callback accepts the directory. Compare the first failing stage if the checks disagree.
 3. Log in with a disposable local account, verify the profile and load the dorm. Confirm connection-info succeeds and Luxon admits the same account through NameServer, Master and Game.
 4. Check the SDK’s actual ServerAddress at the initial auth boundary (particularly with DNS names). Verify the AppSettings factory and marker-based auth-object readback against the real generated wrappers. If a binding differs, record only type names, signatures and marker readback. Keep tokens and account data out of logs.

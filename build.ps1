@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$GamePath,
-    [string]$ManifestPath = $env:KROMAREC_DEPOT_MANIFEST
+    [string]$ManifestPath
 )
 $ErrorActionPreference = 'Stop'
 function Run-DotNet {
@@ -12,43 +12,20 @@ $GamePath = (Resolve-Path -LiteralPath $GamePath).Path
 if ($ManifestPath) { $ManifestPath = (Resolve-Path -LiteralPath $ManifestPath).Path }
 Push-Location -LiteralPath $PSScriptRoot
 try {
+    if (![Environment]::Is64BitProcess) { throw 'Use an x64 PowerShell process and x64 SDK.' }
     if (!(Get-Command dotnet -ErrorAction SilentlyContinue) -or
         !(& dotnet --list-sdks | Where-Object { $_ -match '^6\.0\.428 ' }) -or
         (& dotnet --version) -ne '6.0.428') { throw 'Install .NET SDK 6.0.428 x64. Run from the extracted source tree.' }
     if (!(Test-Path -LiteralPath $GamePath -PathType Container)) { throw 'GamePath must be the game directory.' }
     $game = (Get-Item -LiteralPath $GamePath).FullName
-    $record = 'manifest_471711_6426603215211043630.txt'
-    if (!$ManifestPath) {
-        foreach ($folder in @($game, (Join-Path $game 'manifest'), $PSScriptRoot, (Join-Path (Split-Path $game) 'manifest'))) {
-            $candidate = Join-Path $folder $record
-            if (Test-Path -LiteralPath $candidate -PathType Leaf) { $ManifestPath = $candidate; break }
-        }
+    if ($ManifestPath) {
+        $identity = & "$PSScriptRoot/scripts/Test-DepotIdentity.ps1" -GamePath $game -ManifestPath $ManifestPath
+        if ($identity -ne 'DEPOT_CORE_FILES_MATCH') { throw "Optional depot fingerprint check failed ($identity)." }
+        Write-Host 'Four core files match the supplied depot record.'
     }
-    if (!$ManifestPath) { throw "Supply trusted $record via -ManifestPath or KROMAREC_DEPOT_MANIFEST." }
-    $identity = & "$PSScriptRoot/scripts/Test-DepotIdentity.ps1" -GamePath $game -ManifestPath $ManifestPath
-    if ($identity -ne 'DEPOT_CORE_FILES_MATCH') { throw "20230414 depot verification failed ($identity)." }
+    & "$PSScriptRoot/scripts/Test-LocalGame.ps1" -GamePath $game -RequireInterop
     $core = Join-Path $game 'BepInEx/core'
-    $hashes = Get-Content -Raw -LiteralPath "$PSScriptRoot/scripts/loader-core-sha256.json" | ConvertFrom-Json
-    foreach ($item in $hashes.PSObject.Properties) {
-        $file = Join-Path $core $item.Name
-        if (!(Test-Path -LiteralPath $file -PathType Leaf) -or (Get-FileHash -LiteralPath $file).Hash -ne $item.Value) {
-            throw "Missing or mismatched BepInEx pre.2 dependency $($item.Name)."
-        }
-    }
-    Write-Host 'Verified local 20230414 files and BepInEx pre.2. Checking generated Interop.'
-    Add-Type -Path (Join-Path $core 'Mono.Cecil.dll')
-    foreach ($name in @('Assembly-CSharp','PhotonRealtime','Photon3Unity3D')) {
-        $file = Join-Path $game "BepInEx/interop/$name.dll"
-        if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing Interop $name.dll. Generate wrappers on the verified game first." }
-        $assembly = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($file)
-        try {
-            if ($assembly.Name.Name -cne $name -or $assembly.MainModule.AssemblyReferences.Name -cnotcontains 'Il2CppInterop.Runtime') {
-                throw "Invalid generated Interop proxy $name.dll."
-            }
-            & "$PSScriptRoot/scripts/Test-InteropBindings.ps1" -Assembly $assembly -Name $name
-        } finally { $assembly.Dispose() }
-    }
-    Write-Host 'Depot and loader verified. Running managed checks and fixture compilation.'
+    Write-Host 'Local compatibility checks passed. Running managed checks and fixture compilation.'
     Run-DotNet run --project tests/ProtocolChecks.csproj -c Release
     & "$PSScriptRoot/tests/Bindings.ps1" -LoaderPath $core
     Run-DotNet build tests/LoaderApi/LoaderApi.csproj -c Release "-p:LoaderPath=$core"

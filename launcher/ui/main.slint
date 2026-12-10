@@ -91,7 +91,7 @@ export component Launcher inherits Window {
                 Heading { text: "Settings"; }
                 Caption { text: "Rec Room installation folder"; }
                 HorizontalLayout { LineEdit { text <=> root.game; } Button { text: "Browse…"; clicked => {root.browse(false);} } }
-                Caption { text: "Trusted 20230414 depot manifest (.txt)"; }
+                Caption { text: "Optional trusted depot manifest (.txt)"; }
                 HorizontalLayout { LineEdit { text <=> root.manifest; } Button { text: "Browse…"; clicked => {root.browse(true);} } }
                 Button { text: "Verify saved installation"; enabled: !root.busy; clicked => {root.verify-game();} }
                 CheckBox { text: "Close launcher when the verified game process appears"; checked <=> root.auto-exit; }

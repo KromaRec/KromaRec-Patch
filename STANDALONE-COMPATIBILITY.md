@@ -4,6 +4,7 @@
 | --- | --- | --- |
 | Open Launcher settings, choose a folder, review local files and server status | No | Headless launcher tests, local directory fixtures and HTTPS integration |
 | Sign in, fetch a KromaRec profile and log out | No | Real temporary 0.10.6 instance, TLS bridge and Linux test vault |
+| Check a local installation for build and plugin installation | No | Local headers, pinned loader and generated proxy signatures. Fixture coverage and native limitations are in verification-0.5.2.md. |
 | Verify an existing authorized installation against an existing trusted record | No | Manifest checks on synthetic files, real depot pending |
 | Install or repair loader and patch | No active Steam session for local file operations | Requires verified inputs, genuine wrappers when compiling, or an approved compiled payload. Native deployment pending. |
 | Generate missing IL2CPP wrappers | Requires an actual supported game start | BLOCKED on this worker |

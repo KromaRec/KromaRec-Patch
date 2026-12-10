@@ -2,13 +2,13 @@
 
 Reviewed Windows x64 source distribution for Rec Room 20230414, BepInEx 6 IL2CPP and the KromaRec 0.10.6 / Luxon 1.5 stack. The plugin builds on RecFlare’s BestHTTP discovery and Photon AppSettings hooks. The package includes the installer source under KromaRecClient. Native acceptance is pending.
 
-Run the following in the extracted root after preparing the trusted manifest and game dependencies in BUILDING.md.
+Run the following in the extracted root with your existing authorized game directory and its generated Interop assemblies.
 
 ~~~powershell
 .\build.ps1 -GamePath "C:\Games\KromaRec-20230414"
 ~~~
 
-The launcher/ directory contains the updated Rust and Slint Launcher 0.3.0 source. Build it as described in LAUNCHER-INTEGRATION.md. Use Settings to select your existing game and trusted manifest. Verify the saved installation, choose your HTTPS server, then use Client to install or repair the loader and patch. KromaRec account and server checks can run before selecting a game.
+The launcher/ directory contains the updated Rust and Slint Launcher 0.3.0 source. Build it as described in LAUNCHER-INTEGRATION.md. Use Settings to select your existing game. Leave the manifest field empty for local compatibility checks. Verify the saved installation, choose your HTTPS server, then use Client to install or repair the loader and patch. KromaRec account and server checks can run before selecting a game.
 
 Play uses Steam app 471710 for the registered depot. Standalone launch of this exact game executable is unverified. See STEAM-DEPENDENCY-AUDIT.md and STANDALONE-COMPATIBILITY.md. The package contains source only.
 

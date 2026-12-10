@@ -1,29 +1,24 @@
-# Verification of KromaRec-Patch 0.5.2 • 7 December 2026
+# Verification · 0.5.2 manifest-free · 2026-12-10
 
-Linux x86-64, .NET SDK 6.0.428, PowerShell 7.4.13 and Rust 1.100.1. Production means a plugin built with the game's own generated IL2CPP assemblies. The archive supplies sources, tests, licenses and documentation.
+Linux x86-64, .NET SDK 6.0.428, official BepInEx Unity IL2CPP pre.2 Windows loader, Rust 1.100.1. Backend release ZIP SHA-256 c5980717f83e77e0137a7e111747ba8109b34f67987cc7391f0d7636d2408baa. Each PASS describes only the test named.
 
-| Result | Scope | Evidence and limitations |
+| Result | Scope | Observation |
 | --- | --- | --- |
-| PASS | Baseline and audit | Recovered Patch 0.5.1 and verified its ZIP and internal hashes. Reviewed C#, build and setup, Launcher and 0.10.6 sources. The platform boundary test checks references, versions and the exact set of 12 embedded inputs. See CODE-AUDIT.md and STEAM-DEPENDENCY-AUDIT.md. |
-| PASS | Managed hooks | Config, telemetry namespace and missing optional API, callback ordering, simultaneous invalidation, rediscovery, reset, duplicate completion, skipped stale bodies, failed observer setup, expiry and handoff tests. Injected errors produce fixed messages with exception type. |
-| PASS | Fixture compilation | All production C# sources compiled in Release with actual pre.2 loader APIs and simulated game types. Zero warnings and errors. The isolated Cecil fixture accepted the expected binding shapes and rejected a static authentication method. |
-| PASS | Configuration | Both INI examples parsed with BepInEx ConfigFile. Installer defaults and telemetry preference matched. Eight PowerShell scripts parsed. Steam process checks were opt-in. |
-| PASS | KromaRec 0.10.6 | Real disposable backend and SQLite, signup, account profile, renewal, connection-info, password revocation, HTTP 401 and second-account handoff through managed game fixtures. Separate smoke, rooms and admin tests exercised relationships, invitations, party notifications, privacy, SignalR, QoS, v2 allocation, revocation and 300 reconnects. |
-| PASS | HTTPS | Local TLS bridge with temporary trust root. Correct host accepted, untrusted certificate and wrong host rejected, MatchUrl conflict rejected. DNS and connection failures were injected. HTTP 401 and 503 came from the test proxy. Orientation and SignalR negotiation passed. |
-| PASS | Luxon 1.5 | Independent encrypted wire harness with both musl and glibc backend binaries. Each run accepted 36 Authenticate and one AuthenticateOnce replies. Handoffs, rejoin, 900 deliveries across ten actors, expired and unauthorized joins, live eviction and backend loss exercised. |
-| PASS | Installer staging | Disposable marker assembly and synthetic depot record, genuine pinned loader. Checked 225 hashes and destinations, config, receipt, compiler failure recovery, bad manifest, missing loader or proxies and renamed fixture rejection. The production wrapper did not modify test game files. |
-| PASS | Launcher 0.3.0 | 16 ordinary Rust tests including headless Slint, local detection without Steam lookup, configuration, origin checks, receipt repair and rollback. Both ignored integration cases ran separately and passed. Genuine loader repair and tamper detection, live HTTPS password login, invalid password rejection, profile, restore, origin isolation and logout used the Linux process-local test vault. |
-| PASS | Windows launcher cross-build | Cargo check and development build linked an x86_64-pc-windows-gnu PE32+ executable. Its 23 distinct direct DLL imports included no Steam library. The build artifact is excluded from the source ZIP. |
-| PASS | Performance comparison | The paired microbenchmark is documented in PERFORMANCE.md. These are managed workload timings. |
-| PASS | Packaging | Clean extraction, CRC, exact inventory, root build.ps1, all required deliverables, byte comparisons and all SHA256SUMS entries checked. The outer ZIP digest is provided with the download. |
-| BLOCKED | Genuine production build | The production project stopped at KRBUILD_INTEROP. This machine has no genuine 20230414 proxies. No game DLL was produced or included. |
-| BLOCKED | Native Windows environment | No Windows game session or Inno Setup compiler. Native Steam initialization, Credential Manager, Schannel, BestHTTP, detours and real installation or uninstall remain pending. |
-| NOT TESTED | Independent game launch | No documented supported Steam-free start was identified for the selected depot. Play preserves the registered platform path. |
-| NOT TESTED | Native gameplay | Two authorized clients, rendered movement, gestures, interactions, VR, telemetry readback and client resource use require NATIVE-TESTING.md. |
+| PASS | Local build preflight | Header-only fixtures accepted the expected PE, Unity and IL2CPP fields. Wrong signatures, offsets, platform, Unity revision and metadata version failed. Without a manifest the build reached the loader and genuine-proxy gates. A malformed record beside the game was ignored. The explicit matching and mismatched records exercised the strict path. Rejection left the fixture game files unchanged. |
+| PASS | Managed plugin | ProtocolChecks covered routing, ticket expiry, reconnect, callback ordering and account changes. Cecil accepted the supported fixture bindings and rejected altered signatures. All production C# source compiled in the LoaderApi test project with the genuine loader API and simulated game APIs. Both example configurations parsed through BepInEx. |
+| PASS | KromaRec 0.10.6 | Real disposable backend, managed signup, profile, connection info, account switching. Smoke, rooms and admin suites covered reservations, privacy, SignalR, revocation and reconnection. An initial parallel test run contended for the ProtocolChecks build output. Sequential execution passed. |
+| PASS | HTTPS | Local TLS bridge exercised valid trust, untrusted certificate, hostname mismatch, conflicting match origin, DNS, refusal, HTTP 401 and 503. |
+| PASS | Luxon 1.5 | Encrypted wire tests against both backend binaries passed NameServer, Master and Game handoffs, expiry, admission, live revocation and rejoin. Each run observed 36 Authenticate replies, one AuthenticateOnce reply and 900 room event deliveries. |
+| PASS | Installer staging | Prepared both default and strict packages with a disposable marker assembly. Checked 225 actual loader payload files and destinations, embedded preflight scripts, config defaults, receipt, invalid input rejection and staging rollback after compiler failure. |
+| PASS | Launcher 0.3.0 | 16 standard tests and three opt-in tests passed. The latter exercised the shared manifest-free reader, official loader repair and a real disposable backend sign-in/profile/logout session. Built and linked the Windows x64 development executable using the GNU cross-target. |
+| PASS | Archive | Clean extraction, inventory, root build entry, all source bytes, SHA256SUMS coverage and ZIP CRC. Outer digest accompanies the download. |
+| BLOCKED | Genuine production DLL | No generated Rec Room 20230414 game assemblies on this worker. The production project rejected the loader-only directory with KRBUILD_INTEROP. |
+| BLOCKED | Native acceptance | No Windows game, authorized platform session or Inno Setup compiler. Native Setup, Windows PowerShell, protected launch, Harmony detours, BestHTTP trust and two real clients require the Windows acceptance procedure. |
+| NOT TESTED | Other targets | Independent standalone game launch, backend 0.10.5 in this revision and native resource consumption. |
 
 ## Reproduction
 
-Use a disposable copy of the supplied KromaRec 0.10.6 Linux directory as BACKEND. Enable execution on its Linux binaries. Set LOADER_ZIP to the verified IL2CPP pre.2 archive, CORE to its extracted BepInEx/core, and PREVIOUS to a clean 0.5.1 source directory. Use absolute paths. The tests need Python 3 with assertions and cryptography, OpenSSL, PowerShell, the pinned SDK, Rust and Linux OpenSSL development files. Run in the extracted patch root.
+Use a disposable copy of the supplied KromaRec 0.10.6 Linux directory as BACKEND. Enable execution on its Linux binaries. Set LOADER_ZIP to the verified IL2CPP pre.2 archive, CORE to its extracted BepInEx/core,. Use absolute paths. The tests need Python 3 with assertions and cryptography, OpenSSL, PowerShell, the pinned SDK, Rust and Linux OpenSSL development files. Run in the extracted patch root.
 
 ~~~sh
 sha256sum -c SHA256SUMS
@@ -41,8 +36,8 @@ python3 "$BACKEND/tools/rooms_smoke.py" "$BACKEND/bin/kromarec"
 python3 tools/encrypted_luxon_probe.py "$BACKEND"
 python3 tools/encrypted_luxon_probe.py "$BACKEND" --glibc
 python3 tests/installer_stage.py "$LOADER_ZIP"
-python3 tests/compare_performance.py "$PREVIOUS"
 cargo test --locked --manifest-path launcher/Cargo.toml
+cargo test --locked --manifest-path launcher/Cargo.toml manifest_free_local_validation -- --ignored
 KR_TEST_LOADER="$LOADER_ZIP" cargo test --locked --manifest-path launcher/Cargo.toml genuine_loader_repair -- --ignored
 python3 launcher/scripts/test-backend.py "$BACKEND"
 ~~~

@@ -32,7 +32,7 @@
 
     <Target Name="ValidateGamePath" BeforeTargets="ResolveAssemblyReferences;Build">
         <Error Condition="'$(GamePath)' == '' Or !Exists('$(GamePath)/BepInEx/interop/Assembly-CSharp.dll')"
-               Code="KRBUILD_INTEROP" Text="Point GamePath at the 20230414 depot after launching it once with BepInEx 6.0.0-pre.2 IL2CPP. See BUILDING.md." />
+               Code="KRBUILD_INTEROP" Text="Point GamePath at the local 20230414 installation after launching it once with BepInEx 6.0.0-pre.2 IL2CPP. See BUILDING.md." />
         <Error Condition="!Exists('$(GamePath)/BepInEx/interop/PhotonRealtime.dll') Or !Exists('$(GamePath)/BepInEx/interop/Photon3Unity3D.dll')"
                Code="KRBUILD_INTEROP" Text="Missing generated 20230414 Photon interop assemblies. See BUILDING.md." />
         <Error Condition="!Exists('$(LoaderPath)/BepInEx.Core.dll') Or !Exists('$(LoaderPath)/BepInEx.Unity.IL2CPP.dll') Or !Exists('$(LoaderPath)/0Harmony.dll') Or !Exists('$(LoaderPath)/Il2CppInterop.Runtime.dll') Or !Exists('$(LoaderPath)/Il2CppInterop.Common.dll')"

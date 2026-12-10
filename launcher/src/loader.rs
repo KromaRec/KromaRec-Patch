@@ -52,7 +52,7 @@ fn download() -> Result<std::fs::File, String> {
     Err("Too many download redirects.".into())
 }
 pub fn install(c: &Config, local: Option<&Path>, progress: impl Fn(&str)) -> Result<(), String> {
-    game::verify_record(&c.game_dir, &c.manifest)?;
+    game::verify_local(&c.game_dir, &c.manifest, false)?;
     progress("Verifying BepInEx archive…");
     let file = match local {
         Some(p) => std::fs::File::open(p).map_err(|_| "Cannot open the selected ZIP.")?,

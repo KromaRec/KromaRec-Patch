@@ -36,6 +36,46 @@ pub fn detect() -> Option<PathBuf> {
     })
 }
 
+// Use the same offline metadata reader as build.ps1 and the installer.
+pub(crate) fn verify_local(game: &Path, manifest: &Path, interop: bool) -> Result<&'static str, String> {
+    if !complete(game) {
+        return Err("Select a complete local Rec Room installation.".into());
+    }
+    let tmp = tempfile::tempdir().map_err(|e| e.to_string())?;
+    for (name, data) in [
+        ("Test-LocalGame.ps1", include_bytes!("../../scripts/Test-LocalGame.ps1").as_slice()),
+        ("Test-InteropBindings.ps1", include_bytes!("../../scripts/Test-InteropBindings.ps1").as_slice()),
+        ("loader-core-sha256.json", include_bytes!("../../scripts/loader-core-sha256.json").as_slice()),
+    ] {
+        fs::write(tmp.path().join(name), data).map_err(|e| e.to_string())?;
+    }
+    #[cfg(windows)]
+    let mut cmd = {
+        use std::os::windows::process::CommandExt;
+        let system = std::env::var_os("SystemRoot").ok_or("Windows system directory unavailable.")?;
+        let mut cmd = std::process::Command::new(Path::new(&system).join("System32/WindowsPowerShell/v1.0/powershell.exe"));
+        cmd.creation_flags(0x08000000);
+        cmd
+    };
+    #[cfg(not(windows))]
+    let mut cmd = std::process::Command::new("pwsh");
+    cmd.args(["-NoProfile", "-NonInteractive", "-File"])
+        .arg(tmp.path().join("Test-LocalGame.ps1")).arg("-GamePath").arg(game);
+    if interop {
+        cmd.arg("-RequireInterop");
+    }
+    let out = cmd.output().map_err(|e| format!("Cannot run the local PowerShell compatibility check: {e}"))?;
+    if !out.status.success() {
+        return Err(format!("Local compatibility check failed. {}", String::from_utf8_lossy(&out.stderr).trim()));
+    }
+    if manifest.as_os_str().is_empty() {
+        Ok("Local format checks passed. Depot identity unverified.")
+    } else {
+        verify_record(game, manifest)?;
+        Ok("Local format checks passed. Four core files match the selected record.")
+    }
+}
+
 pub(crate) fn verify_record(game: &Path, path: &Path) -> Result<(), String> {
     if !game.is_absolute() {
         return Err("Choose an absolute game directory.".into());
@@ -144,7 +184,7 @@ pub fn launch(c: &Config, ns: &url::Url, match_url: &url::Url) -> Result<(), Str
     }
     crate::install::verify_loader(dir)?;
     crate::install::require_compatible(dir)?;
-    verify_record(dir, &c.manifest)?;
+    verify_local(dir, &c.manifest, true)?;
     crate::platform::launch(dir)?;
     #[cfg(windows)]
     if c.exit_after_launch {
@@ -168,6 +208,34 @@ mod tests {
         let found = detect_from([local.clone()], || panic!("unexpected platform lookup"));
         assert_eq!(found.as_ref(), Some(&local));
         assert_eq!(detect_from([], || Some(local.clone())), Some(local));
+    }
+
+    #[test]
+    #[ignore = "requires PowerShell"]
+    fn manifest_free_local_validation() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let data = root.join("RecRoom_Data");
+        fs::create_dir_all(data.join("il2cpp_data/Metadata")).unwrap();
+        let mut pe = [0u8; 256];
+        pe[..2].copy_from_slice(b"MZ");
+        pe[60] = 128;
+        pe[128..134].copy_from_slice(&[80, 69, 0, 0, 0x64, 0x86]);
+        pe[152..154].copy_from_slice(&[0x0b, 0x02]);
+        for name in &CORE[..3] {
+            fs::write(root.join(name), pe).unwrap();
+        }
+        let mut managers = [0u8; 64];
+        managers[11] = 22;
+        managers[48..59].copy_from_slice(b"2020.3.33f1");
+        fs::write(data.join("globalgamemanagers"), managers).unwrap();
+        fs::write(root.join(CORE[3]), [0xaf, 0x1b, 0xb1, 0xfa, 27, 0, 0, 0]).unwrap();
+        let empty = Path::new("");
+        assert!(verify_local(root, empty, false).unwrap().contains("unverified"));
+        assert!(verify_local(root, empty, true).is_err());
+        assert!(verify_local(root, &root.join("missing-record.txt"), false).is_err());
+        fs::write(data.join("globalgamemanagers"), []).unwrap();
+        assert!(verify_local(root, empty, false).is_err());
     }
 
     #[test]

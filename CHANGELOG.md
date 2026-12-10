@@ -1,5 +1,12 @@
 # 0.5.2 • 2026-12-07
 
+## 0.5.2 manifest-free revision
+
+- Build and install from the selected local game and generated Interop. An explicitly supplied trusted depot record still enforces the four fingerprints.
+- Use one read-only compatibility reader for the build, Launcher and Setup. Reject wrong architecture, unsupported Unity or IL2CPP metadata and incompatible Photon bindings.
+- Exercise both installer packaging modes, rejected local inputs and the Launcher path without Steam.
+
+
 - Integrated Launcher 0.3.0 source directly with the current production files. Local discovery prefers existing complete directories and defers Steam lookup to the platform adapter. Setup accepts an exact existing directory and stops creating direct game shortcuts.
 - Preserved the Steam Play path and the separate optional acquisition utility. Added optional Steam process diagnostics. Existing installs use local game-file checks.
 - Added loader core hash checks to Launcher install and Play, receipt-only repair for identical DLLs, conflict rejection for discovery origins and consistent installation locking.

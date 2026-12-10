@@ -18,3 +18,6 @@ The authoritative source is the 0.5.1 archive verified in CODE-AUDIT.md. The rep
 ### Review findings
 
 At the pinned revision RecFlare's SendRequestPatch intercepts the public send overload. Its AmplitudePatch also identifies the shared SendRequestImpl hook. The reviewed implementation uses that shared hook to observe the directory and connection-info responses once. The Photon postfix retains the upstream settings factory signature and changes Realtime and transport settings. Voice and Chat retain their game defaults. The plugin attempts Unity’s opt-out once at load. Upstream retries on scene changes. The reviewed patch adds no scene subscription, polling thread or separate HTTP client.
+
+
+The manifest-free revision starts from the delivered 0.5.2 sources. It follows the RecFlare GamePath/local Interop reference pattern and retains KromaRec's additional compatibility checks. It adds no new upstream runtime patches.

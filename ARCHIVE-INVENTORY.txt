@@ -72,6 +72,7 @@ launcher/ui/main.slint
 scripts/Test-DepotIdentity.ps1
 scripts/Test-DiscoverySchannel.ps1
 scripts/Test-InteropBindings.ps1
+scripts/Test-LocalGame.ps1
 scripts/loader-core-sha256.json
 tests/Backend103Check.cs
 tests/BepInExConfig/BepInExConfigCheck.cs

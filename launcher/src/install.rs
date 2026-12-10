@@ -232,7 +232,7 @@ pub fn install(c: &Config, ns: Option<&url::Url>, photon: Photon) -> Result<(), 
     if !root.is_absolute() || !loader_present(root) {
         return Err("Select a game with BepInEx 6.0.0-pre.2 IL2CPP installed, then start it once to generate interop.".into());
     }
-    game::verify_record(root, &c.manifest)?;
+    game::verify_local(root, &c.manifest, true)?;
     let _lock = lock(root)?;
     verify_loader(root)?;
     let cfg = if checked(root, CFG)?.exists() {
@@ -328,7 +328,7 @@ fn parse_receipt(s: &str) -> Result<(&str, &str), String> {
     Ok((version, digest))
 }
 pub fn rollback(c: &Config) -> Result<String, String> {
-    game::verify_record(&c.game_dir, &c.manifest)?;
+    game::verify_local(&c.game_dir, &c.manifest, true)?;
     let _lock = lock(&c.game_dir)?;
     restore_previous(&c.game_dir)?;
     installed(&c.game_dir)

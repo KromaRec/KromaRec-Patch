@@ -2,7 +2,7 @@
 
 ## Installation and launch
 
-Launcher 0.3.0 in launcher/ is the management interface. Rust compiles the root project inputs into the launcher with include_bytes!. A single copy of each C# source serves the launcher and the root build. Settings store local paths, server selection and appearance. Verification reads four expected core files from a trusted depot record. Installation checks the pinned BepInEx archive, verifies existing loader components and backs up changed plugin bytes by digest. Setup offers a separate prebuilt deployment route. Acquisition is an explicit operator action.
+Launcher 0.3.0 in launcher/ is the management interface. Rust compiles the root project inputs into the launcher with include_bytes!. A single copy of each C# source serves the launcher and the root build. Settings store local paths, server selection and appearance. Build, Setup and Launcher share a read-only PowerShell compatibility check. An explicitly supplied depot record adds four file fingerprints. Launcher writes the embedded reader to a temporary directory for each user-initiated check. Installation checks the pinned BepInEx archive, verifies existing loader components and backs up changed plugin bytes by digest. Setup offers a separate prebuilt deployment route. Acquisition is an explicit operator action.
 
 Only the platform adapter resolves Steam libraries and submits the verified Play request. The selected folder must equal the platform registration. The optional close-after-launch setting observes the selected executable for up to 40 seconds. There is no persistent Steam watcher. Launcher actions use bounded network timeouts and short-lived work threads.
 
