@@ -29,7 +29,7 @@ The wrapper also accepts -ManifestPath. With neither setting it looks for manife
 .\KromaRecClient\scripts\Get-Game.ps1 -GamePath $game -ManifestDirectory C:\KR\manifest -ManifestOnly
 ~~~
 
-Run build.ps1 from a fresh x64 PowerShell process. It verifies the selected SDK, four depot records, seven pinned loader files and three generated assembly identities and their Il2CppInterop.Runtime references. The metadata check rejects unrelated or renamed assemblies. Only trusted local generation establishes their provenance. Keep all generated dependencies, including Unity analytics, BestHTTP and Il2CppSystem. The build uses the entire interop directory. Each test and build failure stops the wrapper. The only success artifact is bin\Release\net6.0\KromaRec.Patch.dll, version 0.5.1.0, with its absolute path and SHA-256 printed together. Ignore artifacts left over from earlier builds after any failure. The build writes under the project and leaves the game directory untouched.
+Run build.ps1 from a fresh x64 PowerShell process. It verifies the selected SDK, four depot records, seven pinned loader files and three generated assembly identities and their Il2CppInterop.Runtime references. The metadata check rejects unrelated or renamed assemblies and checks the zero-argument AppSettings factory and both Photon authentication signatures. The isolated tests/Bindings.ps1 fixture test also rejects a static method. Only trusted local generation establishes their provenance. Keep all generated dependencies, including Unity analytics, BestHTTP and Il2CppSystem. The build uses the entire interop directory. Each test and build failure stops the wrapper. The only success artifact is bin\Release\net6.0\KromaRec.Patch.dll, version 0.5.2.0, with its absolute path and SHA-256 printed together. Ignore artifacts left over from earlier builds after any failure. The build writes under the project and leaves the game directory untouched.
 
 ## Optional installer build
 
@@ -40,3 +40,7 @@ Run after the production wrapper succeeds. Keep $manifest and $loader set as abo
 ~~~
 
 Use Inno Setup 6.4.3. Build-Installer.ps1 verifies the assembly name/version, depot manifest and loader checksum. The result is KromaRecClient/Output/KromaRecSetup-20230414.exe. For manual installation, copy only the built plugin DLL and the example config as described in README.md. KRBUILD_INTEROP means the build could not locate genuine generated assemblies.
+
+## Launcher
+
+The full Launcher 0.3.0 source is in launcher/. See LAUNCHER-INTEGRATION.md. Its Rust build embeds the current source inputs from the parent tree and can run independently of the game. It does not generate the production game DLL until a verified local installation is selected and the installation action is requested.

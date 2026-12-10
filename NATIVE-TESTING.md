@@ -1,11 +1,20 @@
-# Native acceptance
+# 0.5.2 acceptance on Windows x64
 
-1. Verify the depot, record the loader version and build using BUILDING.md. Confirm the protected game starts through its supported platform flow. Check for the 0.5.1 hook installation line.
+## Standalone management
+
+1. Use a dedicated test profile with Steam closed. Open the rebuilt launcher. Confirm the server check, profile sign-in, restore, logout and settings work independently. Change servers and verify old reviewed destinations and account text clear. Confirm the launcher does not start Steam for these tasks.
+2. Select a local folder without a registered Steam path, then the trusted manifest. Verify file errors on an incomplete copy and a wrong record. With an authorized complete test copy verify the local loader ZIP and repair a missing file. Preserve edited configuration. Never use synthetic wrappers for the real build.
+3. Confirm Play reports a missing or different registration without executing the selected game directly. Use only an authorized matching registered build for the game tests. Record BLOCKED if the platform cannot supply that context.
+4. Confirm a mismatched receipt or loader fails, then repair using trusted files. An earlier managed rollback must restore the former checksum and config. Test the Inno folder picker with a folder whose name differs from its suggested directory. Check the final plugin path for accidental nesting.
+
+## Platform-dependent game acceptance
+
+1. Verify the depot, record the loader version and build using BUILDING.md. Confirm the protected game starts through its supported platform flow. Check for the 0.5.2 hook installation line.
 2. Enable General.Debug, run both trust checks, then confirm the native discovery callback accepts the directory. Compare the first failing stage if the checks disagree.
 3. Log in with a disposable local account, verify the profile and load the dorm. Confirm connection-info succeeds and Luxon admits the same account through NameServer, Master and Game.
 4. Check the SDK’s actual ServerAddress at the initial auth boundary (particularly with DNS names). Verify the AppSettings factory and marker-based auth-object readback against the real generated wrappers. If a binding differs, record only type names, signatures and marker readback. Keep tokens and account data out of logs.
 5. Join two authorized clients to the same instance. Exercise events, leave/rejoin, logout and account switch. Check the previous ticket is rejected after revocation. Measure native CPU/RAM and record telemetry settings readback.
-6. Build and install the signed-off DLL using the 0.5.1 installer, then rerun setup to verify an existing config survives repair.
+6. Build and install the signed-off DLL using the 0.5.2 installer, then rerun setup to verify an existing config survives repair.
 
 The managed fixtures in tests represent API shapes for deterministic regression tests. They cannot establish IL2CPP marshaling, Harmony detours, native TLS, platform startup, VR or rendered gameplay.
 
@@ -23,7 +32,7 @@ py -3 tools/https_preflight.py https://ns.rec.test --match-url https://match.rec
 Expect HTTP 200 on Schannel and PASS on the Python check. For a private CA, Python accepts its operator-verified public certificate through --ca. Launch the exact build through its supported platform and record the screen reached. While it runs:
 
 ~~~powershell
-.\KromaRecClient\scripts\Test-PlatformStartup.ps1 -GamePath $game -Since $start
+.\KromaRecClient\scripts\Test-PlatformStartup.ps1 -GamePath $game -Since $start -IncludeSteam
 Get-Process RecRoom | Select-Object Id, CPU, WorkingSet64, PrivateMemorySize64
 ~~~
 

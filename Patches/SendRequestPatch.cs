@@ -21,7 +21,7 @@ internal static class SendRequestPatch
     {
         lock (Gate)
         {
-            lifetime++;
+            Interlocked.Increment(ref lifetime);
             epoch++;
             directory = null;
             directoryAccepted = false;
@@ -32,6 +32,7 @@ internal static class SendRequestPatch
 
     private static void Prefix(HTTPRequest __0)
     {
+        long owner = Volatile.Read(ref lifetime);
         var address = __0?.Uri;
         if (address == null || !Uri.TryCreate(address.AbsoluteUri, UriKind.Absolute, out var uri))
             return;
@@ -53,6 +54,7 @@ internal static class SendRequestPatch
         bool capture = true;
         lock (Gate)
         {
+            if (owner != lifetime) return;
             bool match = directory != null && ClientSettings.SameOrigin(uri, directory.Match);
             if (discovery)
             {
@@ -121,6 +123,14 @@ internal static class SendRequestPatch
                 if (Interlocked.Exchange(ref completed, 1) != 0) return;
                 try
                 {
+                    // Skip decoding late bodies, while still forwarding the game's callback.
+                    // Commit checks below remain necessary if state changes during decoding.
+                    if (discovery)
+                    {
+                        lock (Gate)
+                            if (epoch != attempt) return;
+                    }
+                    else if (!Plugin.Tickets.IsPending(attempt)) return;
                     if (resp?.StatusCode != 200)
                     {
                         TraceFailure(resp);

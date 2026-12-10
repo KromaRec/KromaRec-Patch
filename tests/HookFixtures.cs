@@ -55,7 +55,10 @@ namespace Il2CppInterop.Runtime {
     }
 }
 #endif
-internal class HPEENKELKDJ {}
+internal class HPEENKELKDJ
+{
+    public Photon.Realtime.AppSettings MGKINLFMJLB() => new();
+}
 namespace Photon.Realtime {
     public class AppSettings {
         public string AppIdRealtime, FixedRegion, Server;

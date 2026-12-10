@@ -35,6 +35,7 @@ try {
             throw "Missing or mismatched BepInEx pre.2 dependency $($item.Name)."
         }
     }
+    Write-Host 'Verified local 20230414 files and BepInEx pre.2. Checking generated Interop.'
     Add-Type -Path (Join-Path $core 'Mono.Cecil.dll')
     foreach ($name in @('Assembly-CSharp','PhotonRealtime','Photon3Unity3D')) {
         $file = Join-Path $game "BepInEx/interop/$name.dll"
@@ -44,10 +45,12 @@ try {
             if ($assembly.Name.Name -cne $name -or $assembly.MainModule.AssemblyReferences.Name -cnotcontains 'Il2CppInterop.Runtime') {
                 throw "Invalid generated Interop proxy $name.dll."
             }
+            & "$PSScriptRoot/scripts/Test-InteropBindings.ps1" -Assembly $assembly -Name $name
         } finally { $assembly.Dispose() }
     }
     Write-Host 'Depot and loader verified. Running managed checks and fixture compilation.'
     Run-DotNet run --project tests/ProtocolChecks.csproj -c Release
+    & "$PSScriptRoot/tests/Bindings.ps1" -LoaderPath $core
     Run-DotNet build tests/LoaderApi/LoaderApi.csproj -c Release "-p:LoaderPath=$core"
     foreach ($cfg in @('config/net.kromarec.patch.cfg','KromaRecClient/config/net.kromarec.patch.cfg')) {
         Run-DotNet run --project tests/BepInExConfig -c Release "-p:LoaderPath=$core" '--' $cfg
@@ -56,7 +59,7 @@ try {
     Run-DotNet build KromaRec-Patch.csproj -c Release -t:Rebuild "-p:GamePath=$game" "-p:LoaderPath=$core"
     $dll = Get-Item -LiteralPath "$PSScriptRoot/bin/Release/net6.0/KromaRec.Patch.dll"
     $identity = [Reflection.AssemblyName]::GetAssemblyName($dll.FullName)
-    if ($identity.Name -cne 'KromaRec.Patch' -or $identity.Version.ToString() -ne '0.5.1.0') {
+    if ($identity.Name -cne 'KromaRec.Patch' -or $identity.Version.ToString() -ne '0.5.2.0') {
         throw 'The production build emitted an unexpected assembly identity.'
     }
     Write-Host "DLL $($dll.FullName)"

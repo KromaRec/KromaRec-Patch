@@ -1,22 +1,27 @@
-# Launcher 0.3.0 integration
+# Launcher 0.3.0 for Patch 0.5.2
 
-The December 3 source archive (SHA-256 1a7f16ae82a09466cc3b5b8c352c445b899576ef101bdad1c3e6a161c20804d6) hardcodes 0.5.0 in src/install.rs. It can display a correctly hashed 0.5.1 receipt but blocks Play and embeds older sources for Install or update.
+This distribution contains the revised Launcher sources in launcher/. Keep that folder inside the extracted project. Its include_bytes! declarations compile the 12 production inputs from the parent project and include_str! shares the seven pinned loader hashes. An older Launcher executable embeds its previous version. Build this one to use Install or repair and Play with 0.5.2.
 
-Apply the supplied change from a clean Launcher 0.3.0 source root, adjusting the patch path.
+## Build and use
+
+On Windows x64 install stable Rust with the MSVC toolchain and Visual Studio C++ Build Tools. Rust 1.100.1 and Slint 1.13.1 were used for cross-checks. From the extracted root run the following in PowerShell.
 
 ~~~powershell
-$change = 'C:\KR\Patch\launcher\Launcher-0.3.0-for-Patch-0.5.1.patch'
-git apply --check $change
-if ($LASTEXITCODE) { throw 'Check the launcher source revision.' }
-git apply $change
-if ($LASTEXITCODE) { throw 'Launcher update failed.' }
-cargo test --locked
+cargo test --locked --manifest-path .\launcher\Cargo.toml
 if ($LASTEXITCODE) { throw 'Launcher tests failed.' }
-cargo build --release --locked
+cargo build --release --locked --manifest-path .\launcher\Cargo.toml
+if ($LASTEXITCODE) { throw 'Launcher build failed.' }
+.\launcher\target\release\kromarec-launcher.exe
 ~~~
 
-The diff updates the compatibility version, UI, embedded production inputs and optional approved DLL environment key KROMAREC_PATCH_051_SHA256. The optional value is the lowercase SHA-256 of a verified genuine 0.5.1 DLL at launcher build time. Without it the launcher compiles its embedded sources against the selected local installation. Regenerate distribution checksums when repackaging. The included change references Apache-2.0 Launcher sources, with the license in launcher/. The patch and RecFlare sources retain their accompanying licenses.
+1. Save the existing installation folder and trusted manifest under Settings. Use Verify saved installation. Discovery prefers a saved path, RECROOM_PATH, the user Games folder, C:\Games\KromaRec-20230414 and finally registered Steam libraries. The folder picker handles arbitrary installations.
+2. Under advanced settings, enter the operator's discovery HTTPS origin. The default https://ns.rec.test is a deployment example. Check the server, review the displayed auth, account and match hosts, and sign in with a KromaRec test account. Restore and logout operate on the saved host tuple. The game handles its own login. No password or bearer goes to the game command line.
+3. Under Client, select the verified local loader ZIP or request its pinned download. Existing generated proxies can be reused from a matching trusted installation. Generate missing proxies through a supported platform launch and close the game first. Set the Luxon endpoint and use Install or repair. Existing configuration wins. Apply server URLs backs up the config and edits only the backend keys.
+4. The launcher compiles with the Windows x64 SDK in a temporary project using RECROOM_PATH. Run the root build.ps1 separately for the full diagnostic suite, including Cecil signature checks. The optional build-time KROMAREC_PATCH_052_SHA256 pins a separately approved genuine DLL beside the executable. Leave it unset for source builds.
+5. Play requires a successful server check, matching enabled config, local loader, verified core hashes, matching 0.5.2 receipt and registered Steam directory. A launch request alone cannot prove gameplay.
 
-Setup installs BepInEx/plugins/KromaRec.Patch.dll, preserves BepInEx/config/net.kromarec.patch.cfg and writes KromaRec-backups/installed.sha256 as ASCII version, space and lowercase digest. A manual copy lacks the managed receipt required for Play. A matching previous managed DLL is backed up under its lowercase digest with .bin extension and previous.sha256. A mismatched backup stops the update. A manual DLL can have a byte backup without a managed rollback record. Rollback to an earlier version also requires the matching launcher for Play. A receipt checks consistency and cannot prove artifact provenance.
+## State and recovery
 
-The diff applied to a clean copy and all 12 embedded inputs matched this archive byte for byte. Building or running the launcher remains pending. Keep the launcher and game closed during external setup. The launcher lock and Inno mutex are independent.
+The plugin path is BepInEx/plugins/KromaRec.Patch.dll. Both installers use KromaRec-backups/installed.sha256 with version, a space and lowercase SHA-256. The matching previous managed receipt and <digest>.bin allow rollback. The launcher refuses corrupt backup data, serializes operations with a local file lock, and repairs an identical plugin's receipt without replacing the DLL. An earlier restored plugin needs its compatible launcher. After interruption, check hashes before retrying. Setup and Launcher have distinct locks. Close the other program while performing updates.
+
+The original Launcher 0.3.0 archive SHA-256 is 1a7f16ae82a09466cc3b5b8c352c445b899576ef101bdad1c3e6a161c20804d6. Its Apache-2.0 license is included. This source delivery omits old compiled binaries, duplicate client snapshots and the previous installer for the launcher itself.

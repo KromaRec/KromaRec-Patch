@@ -174,7 +174,9 @@ var lookup = Start("https://ns.rec.net/");
 var currentLookup = Start("https://ns.rec.net/");
 Check(lookup.Uri.AbsoluteUri == automatic.Discovery.AbsoluteUri && lookup.MaxRedirects == 0, "native request adapter rewrite");
 currentLookup.Callback(currentLookup, new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = discovery });
-lookup.Callback(lookup, new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = "{}" });
+var staleMap = new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = "{}" };
+lookup.Callback(lookup, staleMap);
+Check(staleMap.Decodes == 0, "superseded directory skipped before decoding");
 var request = Start("https://match.rec.test/player/connection-info");
 var ticketBody = Response(Token(DateTimeOffset.UtcNow.ToUnixTimeSeconds()+900));
 request.Callback(request, new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = ticketBody });
@@ -194,7 +196,9 @@ Check(Allow() && call[2] == null, "Master uses original SDK handoff");
 peer.ServerAddress = "127.0.0.1:5058";
 var pending = Start("https://match.rec.test/player/connection-info");
 var logout = Start("https://match.rec.test/player/logout", BestHTTP.HTTPMethods.Post);
-pending.Callback(pending, new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = ticketBody });
+var staleBody = new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = ticketBody };
+pending.Callback(pending, staleBody);
+Check(staleBody.Decodes == 0, "logout skips old ticket before decoding");
 Check(!Allow() && call[2] == null && callbacks == 4, "late response after logout refused");
 var duringLogout = Start("https://match.rec.test/player/connection-info");
 duringLogout.Callback(duringLogout, new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = ticketBody });
@@ -295,6 +299,28 @@ Check(received.Decodes == 1 && callbacks == oldCount + 1 && Allow(), "concurrent
 peer.ServerAddress = "127.0.0.1:5056";
 call[2] = null;
 Check(Allow() && call[2] == null, "Game preserves server handoff");
+if (args.Length == 1 && args[0] == "--measure-stale")
+{
+    const int count = 10000;
+    var watch = new System.Diagnostics.Stopwatch();
+    var batch = new BestHTTP.HTTPRequest[count];
+    var body = new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = ticketBody };
+    for (int pass = 0; pass < 6; pass++)
+    {
+        for (int i = 0; i < count; i++) batch[i] = Start("https://match.rec.test/player/connection-info");
+        Plugin.Tickets.Invalidate();
+        int decodes = body.Decodes;
+        int startCount = callbacks;
+        long baseline = GC.GetAllocatedBytesForCurrentThread();
+        watch.Restart();
+        foreach (var item in batch) item.Callback(item, body);
+        watch.Stop();
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - baseline;
+        Check(callbacks == startCount + count && Plugin.Tickets.Get(Now) == null, "stale batch remains inert");
+        if (pass > 0)
+            Console.WriteLine($"stale {count} {body.Decodes - decodes} {watch.Elapsed.TotalMilliseconds:F3} {allocated}");
+    }
+}
 if (args.Length == 1 && args[0] == "--measure-cache")
 {
     var watch = new System.Diagnostics.Stopwatch();

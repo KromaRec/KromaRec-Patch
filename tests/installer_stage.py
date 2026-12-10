@@ -16,10 +16,12 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 iss = (root / "KromaRecClient/KromaRecSetup.iss").read_text()
-assert re.search(r"^AppVersion=0\.5\.1$", iss, re.M)
+assert re.search(r"^AppVersion=0\.5\.2$", iss, re.M)
 assert r'Source: "stage\installed.sha256"; DestDir: "{app}\KromaRec-backups"' in iss
 assert "BeforeInstall: BackupPatch; AfterInstall: VerifyInstalledPatch" in iss
 assert "AfterInstall: VerifyReceipt" in iss and "previous.sha256" in iss
+assert "AppendDefaultDirName=no" in iss and "DefaultDirName={code:ExistingGame}" in iss
+assert "[Icons]" not in iss and "Get-Game.ps1" not in iss
 defaults = dict(re.findall(r"((?:Backend|Photon)Page\.Values\[\d+\]) := '([^']*)';", iss))
 expr = iss.split("  Cfg := ", 1)[1].split(";", 1)[0]
 chunks = []
@@ -48,7 +50,7 @@ with tempfile.TemporaryDirectory() as temp:
     shutil.copy(root / "global.json", project)
     (project / "fixture.csproj").write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>'
         '<TargetFramework>net6.0</TargetFramework><AssemblyName>KromaRec.Patch</AssemblyName>'
-        '<Version>0.5.1</Version></PropertyGroup></Project>')
+        '<Version>0.5.2</Version></PropertyGroup></Project>')
     (project / "Marker.cs").write_text("internal class InstallerTestFixture {}")
     subprocess.run(["dotnet", "build", "-c", "Release"], cwd=project, check=True)
     dll = project / "bin/Release/net6.0/KromaRec.Patch.dll"
@@ -80,6 +82,9 @@ with tempfile.TemporaryDirectory() as temp:
         before = snapshot()
         message = run(root / "build.ps1", "-GamePath", game, "-ManifestPath", manifest, ok=False)
         assert expected in message and snapshot() == before, message
+    trusted = work / "depot/manifest_471711_6426603215211043630.txt"
+    shutil.copy(manifest, trusted)
+    assert "BepInEx" in run(root / "build.ps1", "-GamePath", work / "depot", ok=False)
     rejected_build("BepInEx")
     with zipfile.ZipFile(loader) as archive:
         for entry in archive.namelist():
@@ -95,7 +100,7 @@ with tempfile.TemporaryDirectory() as temp:
     assert identity() == "MISMATCH"
     stage(loader)
     out = client / "stage"
-    assert (out / "installed.sha256").read_text().strip() == "0.5.1 " + sha(dll.read_bytes())
+    assert (out / "installed.sha256").read_text().strip() == "0.5.2 " + sha(dll.read_bytes())
     marker = out / "previous-stage"
     marker.write_text("preserved")
     run(client / "scripts/Build-Installer.ps1", "-PatchDll", dll, "-DepotManifest", manifest,

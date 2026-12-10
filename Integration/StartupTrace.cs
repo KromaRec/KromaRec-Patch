@@ -21,7 +21,7 @@ internal sealed record StartupTrace(Uri Auth, Uri Match)
             var root = json.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
                 return null;
-            // Backend 0.10.5 assigns a distinct HTTPS authority to every service.
+            // Backend 0.10.6 assigns a distinct HTTPS authority to every service.
             var origins = new HashSet<Uri> { settings.Discovery };
             var services = new Dictionary<string, Uri>(StringComparer.Ordinal);
             foreach (var entry in root.EnumerateObject())

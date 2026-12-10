@@ -88,6 +88,29 @@ internal static class Backend103Check
         change.Callback(change, new BestHTTP.HTTPResponse { StatusCode = 200 });
         await Fetch("match", PhotonTicketCache.ConnectionInfo, HttpMethod.Get, renewedBearer,
             expected: HttpStatusCode.Unauthorized);
+        // Switch accounts and consume the real second profile and ticket on the same adapter.
+        var switchRequest = new BestHTTP.HTTPRequest {
+            Uri = new Il2CppSystem.Uri("https://auth.rec.test/connect/token"),
+            MethodType = BestHTTP.HTTPMethods.Post
+        };
+        hook.Invoke(null, new object[] { switchRequest });
+        signup["password"] = Guid.NewGuid().ToString("N");
+        using var second = JsonDocument.Parse(await Fetch("auth", "/connect/token", HttpMethod.Post, form: signup));
+        switchRequest.Callback(switchRequest, new BestHTTP.HTTPResponse { StatusCode = 200 });
+        var nextBearer = second.RootElement.GetProperty("access_token").GetString();
+        using var secondProfile = JsonDocument.Parse(await Fetch("accounts", "/account/me", HttpMethod.Get, nextBearer));
+        var nextPlayer = secondProfile.RootElement.GetProperty("accountId").GetInt64();
+        var nextRequest = new BestHTTP.HTTPRequest { Uri = new Il2CppSystem.Uri("https://match.rec.test/player/connection-info") };
+        hook.Invoke(null, new object[] { nextRequest });
+        nextRequest.Callback(nextRequest, new BestHTTP.HTTPResponse {
+            StatusCode = 200, DataAsText = await Fetch("match", PhotonTicketCache.ConnectionInfo, HttpMethod.Get, nextBearer)
+        });
+        arguments[2] = null;
+        if (nextPlayer == player || !(bool)beforeAuth.Invoke(null, arguments) ||
+            arguments[2] is not LCBFGLBDFHG nextAuth ||
+            nextAuth.User != nextPlayer.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            throw new Exception("Account switch retained the previous player or lost the new ticket.");
+        Console.WriteLine("PASS: account switch updates the encrypted NameServer argument.");
         Console.WriteLine("PASS: real backend directory, local signup, profile and connection-info accepted by managed client logic.");
     }
 }

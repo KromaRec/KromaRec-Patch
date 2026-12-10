@@ -11,8 +11,8 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("release", type=Path)
 release = parser.parse_args().release.resolve()
 version = subprocess.check_output([release / "bin/kromarec", "--version"], text=True).split()
-if version not in (["KromaRec", "0.10.4"], ["KromaRec", "0.10.5"]):
-    raise RuntimeError("Expected backend 0.10.4 or 0.10.5")
+if version not in (["KromaRec", "0.10.4"], ["KromaRec", "0.10.5"], ["KromaRec", "0.10.6"]):
+    raise RuntimeError("Expected backend 0.10.4 through 0.10.6")
 with tempfile.TemporaryDirectory() as work:
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))

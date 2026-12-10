@@ -1,6 +1,6 @@
-# KromaRec-Patch 0.5.1
+# KromaRec-Patch 0.5.2
 
-Reviewed Windows x64 source distribution for Rec Room 20230414, BepInEx 6 IL2CPP and the KromaRec 0.10.5 / Luxon 1.5 stack. The plugin builds on RecFlare’s BestHTTP discovery and Photon AppSettings hooks. The package includes the installer source under KromaRecClient. Native acceptance is pending.
+Reviewed Windows x64 source distribution for Rec Room 20230414, BepInEx 6 IL2CPP and the KromaRec 0.10.6 / Luxon 1.5 stack. The plugin builds on RecFlare’s BestHTTP discovery and Photon AppSettings hooks. The package includes the installer source under KromaRecClient. Native acceptance is pending.
 
 Run the following in the extracted root after preparing the trusted manifest and game dependencies in BUILDING.md.
 
@@ -8,7 +8,9 @@ Run the following in the extracted root after preparing the trusted manifest and
 .\build.ps1 -GamePath "C:\Games\KromaRec-20230414"
 ~~~
 
-The distributed Launcher 0.3.0 requires a rebuild for 0.5.1. LAUNCHER-INTEGRATION.md explains the included source patch, installation receipt and rollback.
+The launcher/ directory contains the updated Rust and Slint Launcher 0.3.0 source. Build it as described in LAUNCHER-INTEGRATION.md. Use Settings to select your existing game and trusted manifest. Verify the saved installation, choose your HTTPS server, then use Client to install or repair the loader and patch. KromaRec account and server checks can run before selecting a game.
+
+Play uses Steam app 471710 for the registered depot. Standalone launch of this exact game executable is unverified. See STEAM-DEPENDENCY-AUDIT.md and STANDALONE-COMPATIBILITY.md. The package contains source only.
 
 For manual installation, close the game and install KromaRec.Patch.dll into BepInEx/plugins and copy config/net.kromarec.patch.cfg into BepInEx/config only if absent. Keep one active patch. Edit BaseUrl to the discovery HTTPS origin. Leave MatchUrl empty to accept the match service from the directory, or set the same HTTPS origin explicitly. Set NameServerHost to the Luxon endpoint reachable from the gaming PC and use the operator’s region, realtime app ID and UDP port. Restart after configuration changes.
 
@@ -20,4 +22,4 @@ Configure DNS for the discovery and advertised service names. Serve the matching
 
 The game uses BestHTTP with its own configured verifier. A successful Windows or Python test establishes only that client’s trust path. A native rejection after both tests pass remains a compatibility blocker. Capture the discovery hostname, certificate chain and first native error. The plugin leaves the transport choice, verifier and platform checks intact.
 
-See verification-0.5.1.md for test coverage and NATIVE-TESTING.md for Windows acceptance.
+See verification-0.5.2.md for test coverage and NATIVE-TESTING.md for Windows acceptance.

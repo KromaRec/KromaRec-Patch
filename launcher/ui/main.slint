@@ -1,0 +1,169 @@
+import { Button, LineEdit, ComboBox, CheckBox, Palette, AboutSlint } from "std-widgets.slint";
+export global Theme {
+    in property <color> bg; in property <color> surface; in property <color> accent;
+    in property <color> fg; in property <color> muted; in property <color> button;
+    in property <color> border; in property <color> ink;
+}
+component Caption inherits Text { color: Theme.muted; font-size: 14px; vertical-alignment: center; }
+component Heading inherits Text { color: Theme.fg; font-size: 26px; font-weight: 650; }
+component Detail inherits HorizontalLayout {
+    in property <string> label; in property <string> value; spacing: 10px;
+    Caption { text: root.label; width: 104px; }
+    Text { text: root.value; color: Theme.fg; vertical-alignment: center; overflow: elide; }
+}
+export component Launcher inherits Window {
+    title: "KromaRec Launcher"; icon: @image-url("../assets/logo.png");
+    preferred-width: 916px; preferred-height: 680px; min-width: 610px; min-height: 600px;
+    background: Theme.bg; default-font-family: "Segoe UI";
+    in-out property <string> game; in-out property <string> manifest;
+    in-out property <string> address; in-out property <bool> custom;
+    in-out property <bool> auto-exit; in property <bool> busy;
+    in property <string> status; in property <string> destination;
+    in-out property <int> mode; in-out property <string> theme-name;
+    in property <[string]> names; in property <[string]> roles;
+    in property <[string]> values; in property <string> patch;
+    private property <color> widget-bg: Palette.background;
+    out property <bool> system-light: widget-bg.red > 128;
+    public function style-controls(light: bool) {
+        Palette.color-scheme = root.mode == 2 ? ColorScheme.unknown : light ? ColorScheme.light : ColorScheme.dark;
+    }
+    changed system-light => { root.system-changed(); }
+    callback system-changed(); callback browse(bool); callback save(); callback run-check(bool);
+    callback appearance(int); callback edit(int,string); callback reset(int); callback save-theme(string); callback load-theme(string);
+    private property <int> page; private property <bool> compact; changed width => {root.compact = root.width < 760px;}
+    in-out property <string> account: "Signed out";
+    in-out property <string> username; in-out property <string> password;
+    in-out property <string> match-origin; in-out property <string> auth-origin; in-out property <string> profile-origin;
+    in-out property <string> connection: "Untested";
+    in property <string> saved-game; in property <string> game-state; in property <string> loader-state;
+    in-out property <string> photon-host; in-out property <string> photon-port: "5058";
+    in-out property <string> photon-region: "us"; in-out property <string> photon-app: "7a6eafd9-8a49-47bd-98da-c743525a3e72";
+    private property <int> operation; private property <bool> confirming; private property <bool> applying; private property <bool> advanced;
+    private property <[string]> tabs: ["Overview","Settings","Appearance","About","Client","Account"];
+    callback install(); callback apply-server(); callback review-account(); callback signin(bool); callback verify-game(); callback rollback(); callback loader(bool); callback forget();
+
+    VerticalLayout {
+        padding: 24px; spacing: 14px;
+        HorizontalLayout { spacing: 12px;
+            Image { source: @image-url("../assets/logo.png"); width: 44px; height: 44px; }
+            Heading { text: "KromaRec"; vertical-alignment: center; }
+            Rectangle { horizontal-stretch: 1; }
+            Caption { text: "Launcher  /  0.3.0"; }
+        }
+        if root.compact: ComboBox { model: root.tabs; current-index: root.page; enabled: !root.busy; selected(_) => {root.page=self.current-index;root.confirming=false;root.operation=0;} }
+        HorizontalLayout { spacing: 16px; vertical-stretch: 1;
+        if !root.compact: VerticalLayout { width: 138px; spacing: 7px; alignment: start;
+            for item in [0,4,5,1,2,3]: Button { text: root.tabs[item]; checked: root.page == item; enabled: !root.busy; clicked => {root.page=item;root.confirming=false;root.operation=0;} }
+        }
+        Rectangle { background: Theme.surface; border-radius: 12px; vertical-stretch: 1; horizontal-stretch: 1;
+            if root.page == 3: VerticalLayout { alignment: center; AboutSlint { } }
+            if root.page == 0: VerticalLayout { padding: 24px; spacing: 12px; alignment: center;
+                Rectangle {
+                    height: 118px; border-radius: 12px;
+                    background: @linear-gradient(90deg, #9deee8 0%, #ffbecd 100%);
+                    HorizontalLayout { padding: 18px; spacing: 12px;
+                        VerticalLayout { alignment: center; spacing: 3px;
+                            Text { text: "WINDOWS PC   /   20230414"; color: #363047; font-weight: 650; font-size: 13px; }
+                            Heading { text: "Rec Room"; color: #191824; font-size: 40px; }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        Image { source: @image-url("../assets/logo.png"); width: 76px; height: 76px; }
+                    }
+                }
+                Detail { label: "Installation"; value: root.game-state; }
+                Detail { label: "BepInEx"; value: root.loader-state; }
+                Detail { label: "Patch"; value: root.patch; }
+                Detail { label: "Account"; value: root.account; }
+                Detail { label: "Server"; value: root.destination; }
+                Detail { label: "Connection"; value: root.connection; }
+                HorizontalLayout { spacing: 12px; alignment: start;
+                    Rectangle { width: 136px; height: 48px; border-radius: 8px; animate background { duration: 100ms; } background: play-touch.has-hover ? Theme.button.darker(0.08) : Theme.button;
+                        accessible-role: button; accessible-label: "Play"; accessible-action-default => { if !root.busy { root.run-check(true); } }
+                        border-width: focus.has-focus ? 2px : 0; border-color: Theme.accent;
+                        Text { text: root.busy ? "Checking…" : "Play"; color: Theme.ink; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                        play-touch := TouchArea { enabled: !root.busy; clicked => {root.run-check(true);} }
+                        focus := FocusScope { enabled: !root.busy; key-pressed(e) => { if e.text == Key.Return || e.text == " " { root.run-check(true); return accept; } return reject; } }
+                    }
+                    Button { text: "Test connection"; enabled: !root.busy; clicked => {root.run-check(false);} }
+                }
+            }
+            if root.page == 1: VerticalLayout { padding: 20px; spacing: 6px; alignment: center;
+                Heading { text: "Settings"; }
+                Caption { text: "Rec Room installation folder"; }
+                HorizontalLayout { LineEdit { text <=> root.game; } Button { text: "Browse…"; clicked => {root.browse(false);} } }
+                Caption { text: "Trusted 20230414 depot manifest (.txt)"; }
+                HorizontalLayout { LineEdit { text <=> root.manifest; } Button { text: "Browse…"; clicked => {root.browse(true);} } }
+                Button { text: "Verify saved installation"; enabled: !root.busy; clicked => {root.verify-game();} }
+                CheckBox { text: "Close launcher when the verified game process appears"; checked <=> root.auto-exit; }
+                Button { text: root.advanced ? "Hide advanced server settings" : "Advanced server settings"; clicked => {root.advanced=!root.advanced;} }
+                if root.advanced: CheckBox { text: "Use a custom discovery server"; checked <=> root.custom; }
+                if root.advanced && root.custom: LineEdit { text <=> root.address; placeholder-text: "https://ns.example.org"; }
+                HorizontalLayout { alignment: start; Button { text: "Save settings"; enabled: !root.busy; clicked => {root.save();} } }
+            }
+            if root.page == 4: VerticalLayout { padding: 20px; spacing: 8px; alignment: center;
+                Heading { text: "Client integration"; }
+                Detail { label: "Installed"; value: root.patch; }
+                Detail { label: "Included"; value: "KromaRec Patch 0.5.2 · source"; }
+                Caption { text: "First install uses these Photon settings. Updates keep your existing configuration."; wrap: word-wrap; }
+                HorizontalLayout { Caption { text: "NameServer"; width: 90px; } LineEdit { text <=> root.photon-host; placeholder-text: "Hostname or IPv4"; } LineEdit { width: 74px; text <=> root.photon-port; } }
+                HorizontalLayout { Caption { text: "Region"; width: 90px; } LineEdit { text <=> root.photon-region; } }
+                HorizontalLayout { Caption { text: "Realtime ID"; width: 90px; } LineEdit { text <=> root.photon-app; } }
+                if !root.confirming && root.operation == 0: HorizontalLayout { spacing: 5px;
+                    Button { text: "Download loader…"; enabled: !root.busy; clicked => {root.operation=1;} }
+                    Button { text: "Local ZIP…"; enabled: !root.busy; clicked => {root.operation=2;} }
+                    Button { text: "Rollback…"; enabled: !root.busy; clicked => {root.operation=3;} }
+                }
+                if root.operation != 0: VerticalLayout { spacing: 6px;
+                    Caption { text: (root.operation == 3 ? "Restore the previous managed DLL in " : "Verify the pinned BepInEx ZIP and install missing loader files in ") + root.saved-game; wrap: word-wrap; }
+                    HorizontalLayout { Button { text: "Confirm"; enabled: !root.busy; clicked => {if root.operation == 3 {root.rollback();} else {root.loader(root.operation==2);}root.operation=0;} }
+                        Button { text: "Cancel"; clicked => {root.operation=0;} } }
+                }
+                if root.confirming: Caption { text: root.applying ? "Confirm to back up the patch config and set its discovery and matchmaking URLs to the saved server. Photon settings are preserved." : "Close Rec Room. Confirm to compile for the saved game folder, back up its current DLL and install the new build."; wrap: word-wrap; }
+                if root.confirming: Caption { text: root.saved-game; wrap: word-wrap; }
+                if root.operation == 0: HorizontalLayout { alignment: start;
+                    Button { enabled: !root.busy; text: root.confirming ? (root.applying ? "Confirm server change" : "Confirm installation") : "Install or repair…"; clicked => {if root.confirming {root.confirming=false;if root.applying {root.apply-server();}else{root.install();}} else {root.applying=false;root.confirming=true;} } }
+                    if !root.confirming: Button { text: "Apply server URLs…"; enabled: !root.busy; clicked => {root.applying=true;root.confirming=true;} }
+                    if root.confirming: Button { text: "Cancel"; clicked => {root.confirming=false;} }
+                }
+            }
+            if root.page == 5: VerticalLayout { padding: 24px; spacing: 10px; alignment: center;
+                Heading { text: "Account"; }
+                Detail { label: "Profile"; value: root.account; }
+                if root.auth-origin == "": Button { text: "Review sign-in destinations"; enabled: !root.busy; clicked => {root.review-account();} }
+                if root.auth-origin != "": VerticalLayout { spacing: 7px;
+                    Caption { text: "Password goes to " + root.auth-origin; wrap: word-wrap; }
+                    Caption { text: "Profile token goes to " + root.profile-origin; wrap: word-wrap; }
+                    Caption { text: "Logout token goes to " + root.match-origin; wrap: word-wrap; }
+                    LineEdit { text <=> root.username; placeholder-text: "KromaRec username"; }
+                    LineEdit { text <=> root.password; input-type: InputType.password; placeholder-text: "Password"; }
+                    Button { text: "Trust these servers and sign in"; enabled: !root.busy && root.username != "" && root.password != ""; clicked => {root.signin(false);} }
+                    Button { text: "Restore session for these servers"; enabled: !root.busy; clicked => {root.signin(true);} }
+                }
+                if root.account != "Signed out" || root.auth-origin != "": Button { text: "Sign out"; enabled: !root.busy; clicked => {root.forget();} }
+            }
+            if root.page == 2: VerticalLayout { padding: 16px; spacing: 3px;
+                HorizontalLayout { Heading { text: "Appearance"; } ComboBox { model: ["Dark","Light","System","Custom"]; current-index: root.mode; selected(_) => {root.appearance(self.current-index);} } }
+                if root.mode == 3: HorizontalLayout {
+                    LineEdit { text <=> root.theme-name; placeholder-text: "Theme name"; }
+                    ComboBox { model: root.names; selected(name) => {root.load-theme(name);} }
+                    Button { text: "Save theme"; clicked => {root.save-theme(root.theme-name);} }
+                }
+                if root.mode == 3: VerticalLayout {
+                    for role[i] in root.roles: HorizontalLayout { spacing: 8px;
+                        Caption { text: role; min-width: 125px; }
+                        LineEdit { text: root.values[i]; edited(value) => { root.edit(i,value); } }
+                        Button { text: "Reset"; clicked => {root.reset(i);} }
+                    }
+                }
+                if root.mode != 3: VerticalLayout { alignment: center; spacing: 8px;
+                    Text { text: "KromaRec"; color: Theme.accent; font-size: 38px; font-weight: 700; }
+                    Caption { text: "Select Custom to edit and save your own palette."; }
+                }
+                Rectangle { vertical-stretch: 1; }
+            }
+        }
+        }
+        Rectangle { height: 1px; background: Theme.border; }
+        Caption { text: root.status; height: 46px; wrap: word-wrap; }
+    }
+}

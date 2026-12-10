@@ -1,3 +1,11 @@
+# 0.5.2 • 2026-12-07
+
+- Integrated Launcher 0.3.0 source directly with the current production files. Local discovery prefers existing complete directories and defers Steam lookup to the platform adapter. Setup accepts an exact existing directory and stops creating direct game shortcuts.
+- Preserved the Steam Play path and the separate optional acquisition utility. Added optional Steam process diagnostics. Existing installs use local game-file checks.
+- Added loader core hash checks to Launcher install and Play, receipt-only repair for identical DLLs, conflict rejection for discovery origins and consistent installation locking.
+- Discarded obsolete ticket and discovery responses before text decoding. Guarded requests crossing a reset and retained commit-time generation checks.
+- Expanded the build wrapper with Cecil binding validation. Added 0.10.6 live account switching, launcher integration, dependency boundary and performance checks.
+
 # 0.5.1 • 2026-12-06
 
 - Restored the corrected Unity aliases, rediscovery session guard, root build entry point, regression coverage and installer receipts from the prior repair.

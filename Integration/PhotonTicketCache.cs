@@ -44,6 +44,11 @@ internal sealed class PhotonTicketCache
         }
     }
 
+    internal bool IsPending(long attempt)
+    {
+        lock (gate) return attempt == generation;
+    }
+
     internal bool Complete(long attempt, string response, ClientSettings settings, long now)
     {
         var credential = Read(response, settings, now);
