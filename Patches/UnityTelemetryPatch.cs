@@ -9,10 +9,11 @@ internal static class UnityTelemetryPatch
     internal static void Apply()
     {
         // Resolve each optional API inside its own call boundary.
-        TryOptOut(() => PerformanceReporting.enabled = false);
-        TryOptOut(() => UnityAnalytics.deviceStatsEnabled = false);
+        // Request tracking limits before shutting down Unity collection.
         TryOptOut(() => UnityAnalytics.limitUserTracking = true);
+        TryOptOut(() => UnityAnalytics.deviceStatsEnabled = false);
         TryOptOut(() => UnityAnalytics.enabled = false);
+        TryOptOut(() => PerformanceReporting.enabled = false);
         TryOptOut(() =>
         {
             if (PerformanceReporting.enabled || UnityAnalytics.enabled ||

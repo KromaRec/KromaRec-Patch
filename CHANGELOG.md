@@ -1,3 +1,9 @@
+# 0.5.3 · 2026-12-11
+
+- Route ns.rec.net in the public BestHTTP SendRequest overload before connection preparation. Keep session and ticket observation in SendRequestImpl. Check both signatures before building.
+- Add a discovery transport warning and optional origin-only debugging. Extend trusted HTTPS checks to Auth, Accounts and Matchmaking and add a TLS 1.2 diagnostic mode.
+- Request Unity tracking limits before disabling collection. Update the installer, embedded launcher sources and receipt version together.
+
 # 0.5.2 • 2026-12-07
 
 ## 0.5.2 manifest-free revision

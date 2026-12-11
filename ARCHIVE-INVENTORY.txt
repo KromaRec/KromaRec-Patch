@@ -92,3 +92,4 @@ tools/LICENSE-KromaRec-backend
 tools/encrypted_luxon_probe.py
 tools/https_preflight.py
 verification-0.5.2.md
+verification-0.5.3.md

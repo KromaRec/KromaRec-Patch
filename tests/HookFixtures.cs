@@ -4,7 +4,10 @@ using System;
 using System.Reflection;
 
 namespace BestHTTP {
-    internal class HTTPManager { internal static void SendRequestImpl(HTTPRequest request) { } }
+    internal class HTTPManager {
+        public static void SendRequest(HTTPRequest request) => SendRequestImpl(request);
+        internal static void SendRequestImpl(HTTPRequest request) { }
+    }
     internal enum HTTPMethods { Get, Post }
     internal class HTTPRequest {
         public Il2CppSystem.Uri Uri;

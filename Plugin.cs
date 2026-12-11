@@ -7,7 +7,7 @@ using HarmonyLib;
 
 namespace RecNetPlugin;
 
-[BepInPlugin(Id, "KromaRec Patch (20230414)", "0.5.2")]
+[BepInPlugin(Id, "KromaRec Patch (20230414)", "0.5.3")]
 public class Plugin : BasePlugin
 {
     internal const string Id = "net.kromarec.patch";
@@ -54,6 +54,7 @@ public class Plugin : BasePlugin
         try
         {
             Patches.TicketAuth.Install(harmony);
+            harmony.CreateClassProcessor(typeof(Patches.DiscoveryPatch)).Patch();
             harmony.CreateClassProcessor(typeof(Patches.PhotonPatches)).Patch();
             harmony.CreateClassProcessor(typeof(Patches.SendRequestPatch)).Patch();
         }
@@ -65,7 +66,7 @@ public class Plugin : BasePlugin
         }
         if (DisableTelemetry.Value)
             Patches.UnityTelemetryPatch.Apply();
-        Log.LogInfo("KromaRec 0.5.2 hooks installed.");
+        Log.LogInfo("KromaRec 0.5.3 hooks installed.");
     }
 
     public override bool Unload()

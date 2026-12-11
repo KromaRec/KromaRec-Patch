@@ -1,3 +1,7 @@
+# 0.5.3
+
+Reviewed recflare/patch Patches/SendRequestPatch.cs and PhotonPatches.cs and recflare/server README. Like the public RecFlare hook, DiscoveryPatch now routes the exact official discovery host early. It uses the configured HTTPS authority including the port. The shared implementation remains the single callback observer and handles direct internal requests. KromaRec retains its own session generation and encrypted ticket exchange. No credential bodies are logged. The following comparison describes the earlier baseline.
+
 # Source comparison
 
 | Source | Revision | Integration |

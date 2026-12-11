@@ -1,5 +1,12 @@
 # Verification · 0.5.2 manifest-free · 2026-12-10
 
+## Windows build confirmed by the developer · 2026-12-10
+
+PASS on Windows x64 using genuine local Rec Room Interop without a Steam manifest. Managed tests and both BepInEx configuration tests passed. Release DLL compilation took 46.98 seconds with 0 errors and 0 warnings. Developer-reported DLL SHA-256: `308CA2A1BB9A36CCFB76C30B8F347F51941F713DEAD354A29B206A164E5D7F4A`. Native gameplay remains unverified.
+
+Preserve the quoted `"-t:Rebuild"` argument to Run-DotNet and the sibling-first, nested-fallback configuration lookup with optional -ClientPath in subsequent versions.
+
+
 Linux x86-64, .NET SDK 6.0.428, official BepInEx Unity IL2CPP pre.2 Windows loader, Rust 1.100.1. Backend release ZIP SHA-256 c5980717f83e77e0137a7e111747ba8109b34f67987cc7391f0d7636d2408baa. Each PASS describes only the test named.
 
 | Result | Scope | Observation |
@@ -12,7 +19,7 @@ Linux x86-64, .NET SDK 6.0.428, official BepInEx Unity IL2CPP pre.2 Windows load
 | PASS | Installer staging | Prepared both default and strict packages with a disposable marker assembly. Checked 225 actual loader payload files and destinations, embedded preflight scripts, config defaults, receipt, invalid input rejection and staging rollback after compiler failure. |
 | PASS | Launcher 0.3.0 | 16 standard tests and three opt-in tests passed. The latter exercised the shared manifest-free reader, official loader repair and a real disposable backend sign-in/profile/logout session. Built and linked the Windows x64 development executable using the GNU cross-target. |
 | PASS | Archive | Clean extraction, inventory, root build entry, all source bytes, SHA256SUMS coverage and ZIP CRC. Outer digest accompanies the download. |
-| BLOCKED | Genuine production DLL | No generated Rec Room 20230414 game assemblies on this worker. The production project rejected the loader-only directory with KRBUILD_INTEROP. |
+| BLOCKED | Linux worker production DLL | No generated Rec Room 20230414 game assemblies on this worker. The production project rejected the loader-only directory with KRBUILD_INTEROP. |
 | BLOCKED | Native acceptance | No Windows game, authorized platform session or Inno Setup compiler. Native Setup, Windows PowerShell, protected launch, Harmony detours, BestHTTP trust and two real clients require the Windows acceptance procedure. |
 | NOT TESTED | Other targets | Independent standalone game launch, backend 0.10.5 in this revision and native resource consumption. |
 

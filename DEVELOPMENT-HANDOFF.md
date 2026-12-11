@@ -1,4 +1,17 @@
+# 0.5.3 connection handoff
+
+The developer confirmed native 0.5.2 loading. Its BestHTTP LegacyTlsAuthentication.NotifyServerCertificate raised user_canceled(90) before RecNet reported summer. This identifies the certificate processing stage. The log does not identify a particular trust anchor or establish that a new routing hook will solve it. Preserve both build fixes below and the 0.5.2 evidence as historical results.
+
+Next native checkpoint: verify both BestHTTP signatures, build the new plugin, check its load line and compare the HTTPS origin with the reverse proxy log. Require an accepted directory before testing login and encrypted Photon admission. Steam startup and OpenVR Init_PathRegistryNotFound are separate game/platform issues. Desktop startup still uses the platform's supported launch settings. Unity can reject preferences.
+
 # Development handoff • 0.5.2
+
+## Windows build confirmed by the developer · 2026-12-10
+
+PASS on Windows x64 using genuine local Rec Room Interop without a Steam manifest. Managed tests and both BepInEx configuration tests passed. Release DLL compilation took 46.98 seconds with 0 errors and 0 warnings. Developer-reported DLL SHA-256: `308CA2A1BB9A36CCFB76C30B8F347F51941F713DEAD354A29B206A164E5D7F4A`. Native gameplay remains unverified.
+
+Preserve the quoted `"-t:Rebuild"` argument to Run-DotNet and the sibling-first, nested-fallback configuration lookup with optional -ClientPath in subsequent versions.
+
 
 Start with a clean extraction. Confirm ARCHIVE-INVENTORY.txt, SHA256SUMS and root build.ps1. The launcher/ tree depends on parent sources. The separately distributed older Launcher executable expects a different patch.
 
@@ -8,3 +21,7 @@ Start with a clean extraction. Confirm ARCHIVE-INVENTORY.txt, SHA256SUMS and roo
 4. For a failure capture the stage, UTC time, sanitized host, method and status, or type and signature for binding problems. Keep secrets out of reports. Reproduce a backend divergence against 0.10.6 before proposing an API change.
 
 The Windows launcher dev target linked successfully on Linux. The game itself, Windows credential store, native hooks, real setup execution, platform licensing and BestHTTP trust remain open. No verified supported standalone route was found for this Steam build.
+
+## Repository layout for subsequent versions
+
+Development uses sibling Projects/KromaRec-Patch and Projects/KromaRecClient repositories. Preserve both configuration checks. build.ps1 prefers the sibling client, then the nested copy shipped in the archive. An explicit -ClientPath overrides discovery. Relative arguments resolve from the build script directory.

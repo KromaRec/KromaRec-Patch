@@ -6,6 +6,30 @@ using Il2CppInterop.Runtime;
 
 namespace RecNetPlugin.Patches;
 
+// RecFlare's public entry runs before BestHTTP prepares the connection.
+// Only the shared implementation wraps callbacks and advances session state.
+[HarmonyPatch(typeof(HTTPManager), "SendRequest", new[] { typeof(HTTPRequest) })]
+internal static class DiscoveryPatch
+{
+    internal static void Prefix(HTTPRequest __0)
+    {
+        var address = __0?.Uri;
+        if (address == null || !string.Equals(address.Host, "ns.rec.net", StringComparison.OrdinalIgnoreCase))
+            return;
+        if (Uri.TryCreate(address.AbsoluteUri, UriKind.Absolute, out var uri))
+            Route(__0, uri, Plugin.Settings);
+    }
+
+    internal static Uri Route(HTTPRequest request, Uri uri, ClientSettings settings)
+    {
+        var target = settings.RewriteDiscovery(uri);
+        if (target == null) return uri;
+        request.Uri = new Il2CppSystem.Uri(target);
+        request.MaxRedirects = 0;
+        return new Uri(target);
+    }
+}
+
 [HarmonyPatch(typeof(HTTPManager), "SendRequestImpl", new[] { typeof(HTTPRequest) })]
 internal static class SendRequestPatch
 {
@@ -37,13 +61,8 @@ internal static class SendRequestPatch
         if (address == null || !Uri.TryCreate(address.AbsoluteUri, UriKind.Absolute, out var uri))
             return;
         var settings = Plugin.Settings;
-        var target = settings.RewriteDiscovery(uri);
-        if (target != null)
-        {
-            __0.Uri = new Il2CppSystem.Uri(target);
-            uri = new Uri(target);
-            __0.MaxRedirects = 0;
-        }
+        // Also handle requests submitted directly to SendRequestImpl.
+        uri = DiscoveryPatch.Route(__0, uri, settings);
         var method = __0.MethodType;
         bool discovery = method == HTTPMethods.Get && uri.AbsolutePath == "/" &&
             ClientSettings.SameOrigin(uri, settings.Discovery);
@@ -106,6 +125,8 @@ internal static class SendRequestPatch
         __0.MaxRedirects = 0;
         __0.DisableCache = true;
         if (!capture) return;
+        if (discovery && Plugin.Debug.Value)
+            Plugin.Log.LogInfo($"Discovery GET via HTTPS to {settings.Discovery.IdnHost}:{settings.Discovery.Port}.");
         try { ObserveResponse(__0, discovery, attempt, settings); }
         catch (Exception error)
         {
@@ -133,7 +154,9 @@ internal static class SendRequestPatch
                     else if (!Plugin.Tickets.IsPending(attempt)) return;
                     if (resp?.StatusCode != 200)
                     {
-                        TraceFailure(resp);
+                        if (discovery && (resp?.StatusCode ?? 0) <= 0)
+                            Plugin.Log.LogWarning("Discovery failed before HTTP. Check the configured origin with Test-DiscoverySchannel.ps1 and compare the BestHTTP certificate log.");
+                        else TraceFailure(resp);
                         return;
                     }
                     if (resp.Data is not { Length: > 0 } data ||

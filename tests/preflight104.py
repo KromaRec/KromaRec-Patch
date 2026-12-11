@@ -95,7 +95,7 @@ with tempfile.TemporaryDirectory() as tmp:
                         else:
                             raise AssertionError("failure was accepted")
                     verify("https://ns.rec.test", ca=str(cert))
-                    verify("https://ns.rec.test", "https://match.rec.test", str(cert))
+                    verify("https://ns.rec.test", "https://match.rec.test", str(cert), tls12=True)
                     try:
                         verify("https://ns.rec.test", "https://match.rec.test:8443", str(cert))
                     except ValueError as exc:

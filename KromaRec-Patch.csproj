@@ -4,7 +4,7 @@
         <TargetFramework>net6.0</TargetFramework>
         <AssemblyName>KromaRec.Patch</AssemblyName>
         <Product>KromaRec Patch for Rec Room 20230414</Product>
-        <Version>0.5.2</Version>
+        <Version>0.5.3</Version>
         <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
         <PlatformTarget>x64</PlatformTarget>
         <LangVersion>10.0</LangVersion>

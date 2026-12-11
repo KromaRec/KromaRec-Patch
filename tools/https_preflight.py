@@ -39,11 +39,13 @@ def https_origin(value):
     return "https://" + host + (f":{parsed.port}" if parsed.port not in (None, 443) else "")
 
 
-def verify(nameserver, match=None, ca=None):
+def verify(nameserver, match=None, ca=None, tls12=False):
     try:
         context = ssl.create_default_context(cafile=ca)
     except OSError:
         raise ValueError("TLS trust configuration: cannot load CA file") from None
+    if tls12:
+        context.minimum_version = context.maximum_version = ssl.TLSVersion.TLSv1_2
     opener = build_opener(ProxyHandler({}), NoRedirect(), HTTPSHandler(context=context))
 
     def fetch(origin, route, label, method="GET"):
@@ -98,6 +100,21 @@ def verify(nameserver, match=None, ca=None):
         raise ValueError("discovery: duplicate service origin")
     if match is not None and origins["Matchmaking"] != https_origin(match):
         raise ValueError("discovery: Matchmaking differs from configured MatchUrl")
+    # Verify the credential destinations before login without sending credentials.
+    for service in ("Auth", "Accounts", "Matchmaking"):
+        target = urlsplit(origins[service])
+        try:
+            with socket.create_connection((target.hostname, target.port or 443), timeout=10) as raw:
+                with context.wrap_socket(raw, server_hostname=target.hostname) as channel:
+                    print(f"{channel.version()} | {service} certificate accepted")
+        except ssl.SSLCertVerificationError as exc:
+            raise ValueError(f"{service}: certificate verification failed ({exc.verify_code})") from None
+        except ssl.SSLError:
+            raise ValueError(f"{service}: TLS handshake failed") from None
+        except socket.gaierror:
+            raise ValueError(f"{service}: DNS resolution failed") from None
+        except OSError:
+            raise ValueError(f"{service}: TCP or TLS connection failed") from None
     status = fetch(origins["API"], "/api/versioncheck/v4?v=20230414", "versioncheck")
     if not isinstance(status, dict) or status.get("VersionStatus") != 0:
         raise ValueError("versioncheck: server does not accept 20230414")
@@ -132,8 +149,9 @@ if __name__ == "__main__":
     parser.add_argument("nameserver", help="Backend.BaseUrl")
     parser.add_argument("--match-url", help="Optional expected HTTPS Matchmaking origin")
     parser.add_argument("--ca", help="optional trusted CA PEM used for the preflight")
+    parser.add_argument("--tls12", action="store_true", help="test TLS 1.2 with normal trust and hostname checks")
     args = parser.parse_args()
     try:
-        verify(args.nameserver, args.match_url, args.ca)
+        verify(args.nameserver, args.match_url, args.ca, args.tls12)
     except ValueError as exc:
         parser.exit(1, f"FAIL | {exc}\n")

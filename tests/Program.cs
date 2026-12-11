@@ -170,6 +170,21 @@ settingsHook.Invoke(null, new object[] { appSettings });
 Check(appSettings.UseNameServer && appSettings.Server == automatic.NameServer && appSettings.Port == automatic.NamePort &&
       appSettings.FixedRegion == automatic.Region && appSettings.AppIdRealtime == App &&
       appSettings.Protocol == ExitGames.Client.Photon.ConnectionProtocol.Udp, "reference AppSettings postfix");
+var early = new BestHTTP.HTTPRequest { Uri = new Il2CppSystem.Uri("https://ns.rec.net/?v=1") };
+RecNetPlugin.Patches.DiscoveryPatch.Prefix(early);
+var routed = early.Uri;
+Check(routed.AbsoluteUri == automatic.Discovery.AbsoluteUri + "?v=1" &&
+      early.Callback == null && early.MaxRedirects == 0, "route before connection setup");
+prefix.Invoke(null, new object[] { early });
+Check(ReferenceEquals(early.Uri, routed) && early.DisableCache, "shared hook preserves routed URI");
+int failures = 0;
+var failed = new BestHTTP.HTTPRequest { Uri = new Il2CppSystem.Uri("https://ns.rec.net/"),
+    Callback = (_, _) => failures++ };
+RecNetPlugin.Patches.DiscoveryPatch.Prefix(failed);
+prefix.Invoke(null, new object[] { failed });
+failed.Callback(failed, null);
+failed.Callback(failed, null);
+Check(failures == 1, "transport cancellation forwarded once");
 var lookup = Start("https://ns.rec.net/");
 var currentLookup = Start("https://ns.rec.net/");
 Check(lookup.Uri.AbsoluteUri == automatic.Discovery.AbsoluteUri && lookup.MaxRedirects == 0, "native request adapter rewrite");

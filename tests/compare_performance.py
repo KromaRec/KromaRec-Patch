@@ -13,7 +13,7 @@ program = (current / "tests/Program.cs").read_text()
 benchmark = program[program.index('if (args.Length == 1 && args[0] == "--measure-stale")'):program.index(marker)]
 
 with tempfile.TemporaryDirectory() as tmp:
-    for label, source in [("0.5.1", previous), ("0.5.2", current)]:
+    for label, source in [("0.5.1", previous), ("0.5.3", current)]:
         dest = Path(tmp) / label
         dest.mkdir()
         shutil.copy(source / "global.json", dest)
