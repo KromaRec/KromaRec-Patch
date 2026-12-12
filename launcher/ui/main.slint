@@ -103,7 +103,7 @@ export component Launcher inherits Window {
             if root.page == 4: VerticalLayout { padding: 20px; spacing: 8px; alignment: center;
                 Heading { text: "Client integration"; }
                 Detail { label: "Installed"; value: root.patch; }
-                Detail { label: "Included"; value: "KromaRec Patch 0.5.4 · source"; }
+                Detail { label: "Included"; value: "KromaRec Patch 0.5.5 · source"; }
                 Caption { text: "First install uses these Photon settings. Updates keep your existing configuration."; wrap: word-wrap; }
                 HorizontalLayout { Caption { text: "NameServer"; width: 90px; } LineEdit { text <=> root.photon-host; placeholder-text: "Hostname or IPv4"; } LineEdit { width: 74px; text <=> root.photon-port; } }
                 HorizontalLayout { Caption { text: "Region"; width: 90px; } LineEdit { text <=> root.photon-region; } }

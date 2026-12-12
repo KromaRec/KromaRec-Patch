@@ -1,8 +1,16 @@
 use std::{io::Read, time::Duration};
 use url::Url;
 pub fn origin(raw: &str) -> Result<Url, String> {
-    let error = "Enter a bare HTTPS origin, such as https://ns.example.org.";
-    let authority = raw.strip_prefix("https://").ok_or(error)?;
+    let error = "Use HTTPS or http://ns.rec.test:8080 for isolated test accounts.";
+    let authority = if let Some(local) = raw.strip_prefix("http://") {
+        let label = local.trim_end_matches('/').strip_suffix(".rec.test:8080").ok_or(error)?;
+        if label.is_empty() || !label.bytes().all(|b| b.is_ascii_lowercase() || b == b'-') {
+            return Err(error.into());
+        }
+        local
+    } else {
+        raw.strip_prefix("https://").ok_or(error)?
+    };
     let authority = authority.strip_suffix('/').unwrap_or(authority);
     if authority.is_empty()
         || authority.contains(['@', '/', '?', '#', '\\', '%'])
@@ -19,6 +27,16 @@ pub fn origin(raw: &str) -> Result<Url, String> {
 pub(crate) fn agent() -> Result<ureq::Agent, String> {
     let tls = native_tls::TlsConnector::new().map_err(|_| "Could not initialize system TLS.")?;
     let client = ureq::AgentBuilder::new()
+        .resolver(|netloc: &str| {
+            use std::net::ToSocketAddrs;
+            let addresses: Vec<_> = netloc.to_socket_addrs()?.collect();
+            if netloc.ends_with(".rec.test:8080") && addresses.iter().any(|a| {
+                !matches!(a.ip(), std::net::IpAddr::V4(ip) if ip.is_loopback() || ip.octets() == [192,168,1,219])
+            }) {
+                return Err(std::io::ErrorKind::PermissionDenied.into());
+            }
+            Ok(addresses)
+        })
         .redirects(0)
         .timeout(Duration::from_secs(10))
         .tls_connector(std::sync::Arc::new(tls))
@@ -85,11 +103,19 @@ pub fn diagnostics(discovery: &Url, version: &mut Option<String>) -> Result<Url,
 }
 
 fn validate_origins(ns: &Url, doc: &serde_json::Value) -> Result<(), String> {
+    if ns.scheme() == "http" {
+        let expected: serde_json::Value = serde_json::from_str(include_str!("../../config/local-services.json"))
+            .map_err(|_| "Invalid embedded development directory.")?;
+        if ns.as_str() != "http://ns.rec.test:8080/" || doc != &expected {
+            return Err("Unexpected local HTTP directory. Use the isolated 0.10.7 server.".into());
+        }
+        return Ok(());
+    }
     let map = doc.as_object().ok_or("Invalid service directory.")?;
     let mut origins = std::collections::HashSet::from([ns.clone()]);
     for value in map.values() {
         let url = origin(value.as_str().ok_or("Invalid service origin.")?)?;
-        if !origins.insert(url) {
+        if url.scheme() != ns.scheme() || !origins.insert(url) {
             return Err("Conflicting service origins in discovery.".into());
         }
     }
@@ -274,4 +300,15 @@ fn lookup(hosts: &AccountHosts, bearer: &str) -> Result<String, String> {
         "{name} · #{}",
         account["accountId"].as_u64().ok_or("Invalid account ID.")?
     ))
+}
+
+#[test]
+fn isolated_http_directory() {
+    let ns = origin("http://ns.rec.test:8080").unwrap();
+    let mut doc: serde_json::Value = serde_json::from_str(include_str!("../../config/local-services.json")).unwrap();
+    assert!(validate_origins(&ns, &doc).is_ok());
+    assert!(validate_origins(&origin("https://ns.rec.test").unwrap(), &doc).is_err());
+    assert!(origin("http://ns.example.org:8080").is_err());
+    doc["Auth"] = "http://other.rec.test:8080".into();
+    assert!(validate_origins(&ns, &doc).is_err());
 }

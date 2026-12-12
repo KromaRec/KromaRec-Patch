@@ -126,11 +126,13 @@ internal static class SendRequestPatch
         __0.DisableCache = true;
         if (!capture) return;
         if (discovery && Plugin.Debug.Value)
-            Plugin.Log.LogInfo($"Discovery GET via HTTPS to {settings.Discovery.IdnHost}:{settings.Discovery.Port}.");
+            Plugin.Log.LogInfo($"Discovery GET via {settings.Discovery.Scheme.ToUpperInvariant()} to {settings.Discovery.IdnHost}:{settings.Discovery.Port}.");
         try { ObserveResponse(__0, discovery, attempt, settings); }
         catch (Exception error)
         {
             Plugin.Log.LogWarning($"Response observer unavailable ({error.GetType().Name}).");
+            if (discovery && settings.LocalHttp)
+                throw new InvalidOperationException("Cannot validate the local service directory.");
         }
     }
 
@@ -142,6 +144,7 @@ internal static class SendRequestPatch
             (Action<HTTPRequest, HTTPResponse>)((req, resp) =>
             {
                 if (Interlocked.Exchange(ref completed, 1) != 0) return;
+                bool forwardBody = !discovery;
                 try
                 {
                     // Skip decoding late bodies, while still forwarding the game's callback.
@@ -155,7 +158,9 @@ internal static class SendRequestPatch
                     if (resp?.StatusCode != 200)
                     {
                         if (discovery && (resp?.StatusCode ?? 0) <= 0)
-                            Plugin.Log.LogWarning("Discovery failed before HTTP. Check the configured origin with Test-DiscoverySchannel.ps1 and compare the BestHTTP certificate log.");
+                            Plugin.Log.LogWarning(settings.LocalHttp
+                                ? "Local HTTP discovery failed. Check hosts mappings, TCP 8080 and the allowed test client."
+                                : "Discovery failed before HTTP. Check the configured origin with Test-DiscoverySchannel.ps1 and compare the BestHTTP certificate log.");
                         else TraceFailure(resp);
                         return;
                     }
@@ -172,7 +177,11 @@ internal static class SendRequestPatch
                         {
                             if (epoch != attempt) return;
                             directoryAccepted = parsed != null;
-                            if (directoryAccepted) directory = parsed;
+                            if (directoryAccepted)
+                            {
+                                directory = parsed;
+                                forwardBody = true;
+                            }
                         }
                         if (Plugin.Debug.Value) Plugin.Log.LogInfo($"RecNet discovery: {outcome}.");
                     }
@@ -184,7 +193,7 @@ internal static class SendRequestPatch
                 {
                     Plugin.Log.LogWarning($"RecNet response inspection failed ({e.GetType().Name}).");
                 }
-                finally { original?.Invoke(req, resp); }
+                finally { original?.Invoke(req, forwardBody ? resp : null); }
             }));
     }
 

@@ -10,6 +10,34 @@ internal sealed record StartupTrace(Uri Auth, Uri Match)
     private static readonly string[] RequiredServices =
         "Accounts AI API Auth Cards CDN Chat Clubs CMS Commerce Data Discovery Econ Geo Images Leaderboard Link Lists Matchmaking Moderation Notifications PlatformNotifications PlayerSettings RoomComments RoomieIntegrations Rooms Storage Strings StringsCDN Studio Thorn Videos WWW".Split(' ');
 
+    internal static bool LocalHostsReady()
+    {
+        // Require explicit local mappings instead of relying on public DNS.
+        var hosts = System.IO.Path.Combine(Environment.SystemDirectory, "drivers", "etc", "hosts");
+        return CheckHosts(System.IO.File.ReadLines(hosts));
+    }
+
+    internal static bool CheckHosts(IEnumerable<string> lines)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        string selected = null;
+        foreach (var raw in lines)
+        {
+            var fields = raw.Split('#')[0].Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+            for (int i = 1; i < fields.Length; i++)
+            {
+                if (!fields[i].TrimEnd('.').EndsWith(".rec.test", StringComparison.OrdinalIgnoreCase)) continue;
+                if (fields[0] != "127.0.0.1" && fields[0] != "192.168.1.219") return false;
+                selected ??= fields[0];
+                if (selected != fields[0]) return false;
+                names.Add(fields[i].TrimEnd('.'));
+            }
+        }
+        foreach (var key in RequiredServices)
+            if (!names.Contains(new Uri(ClientSettings.LocalService(key)).Host)) return false;
+        return names.Contains("ns.rec.test");
+    }
+
     internal static StartupTrace Read(string body, ClientSettings settings, out string outcome)
     {
         outcome = "invalid service map";
@@ -26,9 +54,17 @@ internal sealed record StartupTrace(Uri Auth, Uri Match)
             var services = new Dictionary<string, Uri>(StringComparer.Ordinal);
             foreach (var entry in root.EnumerateObject())
             {
-                if (entry.Value.ValueKind != JsonValueKind.String ||
-                    !ClientSettings.TryParseOrigin(entry.Value.GetString(), out var origin) ||
-                    !origins.Add(origin) || !services.TryAdd(entry.Name, origin))
+                if (entry.Value.ValueKind != JsonValueKind.String) return null;
+                var value = entry.Value.GetString();
+                Uri origin;
+                if (settings.LocalHttp)
+                {
+                    if (Array.IndexOf(RequiredServices, entry.Name) < 0 ||
+                        value != ClientSettings.LocalService(entry.Name)) return null;
+                    origin = new Uri(value);
+                }
+                else if (!ClientSettings.TryParseOrigin(value, out origin)) return null;
+                if (!origins.Add(origin) || !services.TryAdd(entry.Name, origin))
                     return null;
             }
             foreach (var required in RequiredServices)

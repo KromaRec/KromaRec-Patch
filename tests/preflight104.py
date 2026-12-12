@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from https_preflight import verify
 
 binary = Path(sys.argv[1]).resolve()
-assert subprocess.check_output([binary, "--version"], text=True).strip() in ("KromaRec 0.10.4", "KromaRec 0.10.5", "KromaRec 0.10.6")
+assert subprocess.check_output([binary, "--version"], text=True).strip() in ("KromaRec 0.10.4", "KromaRec 0.10.5", "KromaRec 0.10.6", "KromaRec 0.10.7")
 with tempfile.TemporaryDirectory() as tmp:
     cert = Path(tmp) / "cert.pem"
     key = Path(tmp) / "key.pem"

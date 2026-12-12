@@ -38,6 +38,17 @@ if (args.Length == 2 && args[0] == "--disposable-loopback-port")
     await Backend103Check.Run(int.Parse(args[1]));
     return;
 }
+var localSettings = ClientSettings.Parse("http://ns.rec.test:8080", "", "192.168.1.219", 5058, "eu", App);
+var localHosts = System.IO.File.ReadAllLines(System.IO.Path.Combine(AppContext.BaseDirectory, "config/local-hosts.example"));
+Check(StartupTrace.CheckHosts(localHosts), "complete isolated hosts");
+Check(!StartupTrace.CheckHosts(localHosts[1..]), "missing name server");
+Check(!StartupTrace.CheckHosts(new[] { "203.0.113.1 ns.rec.test" }), "public mapping");
+var localMap = System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "config/local-services.json"));
+Check(StartupTrace.Read(localMap, localSettings, out _) != null, "local service map");
+Check(StartupTrace.Read(localMap.Replace("auth.rec.test", "attacker.example"), localSettings, out _) == null,
+    "reject remote auth");
+Invalid(() => ClientSettings.Parse("http://ns.example.org:8080", "", "192.168.1.219", 5058, "eu", App));
+Invalid(() => ClientSettings.Parse("https://ns.rec.test", "http://match.rec.test:8080", "192.168.1.219", 5058, "eu", App));
 var settings = ClientSettings.Parse("https://ns.rec.test:8443", "https://match.rec.test",
     "127.0.0.1", 5058, "eu", App);
 
@@ -170,6 +181,15 @@ Check(StartupTrace.Read(discovery.Replace("https://cdn", "http://cdn"), settings
 Plugin.Settings = automatic;
 var prefix = typeof(RecNetPlugin.Patches.SendRequestPatch).GetMethod("Prefix",
     System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+Plugin.Settings = localSettings;
+bool rejected = false;
+var badLocal = new BestHTTP.HTTPRequest { Uri = new Il2CppSystem.Uri("https://ns.rec.net/"),
+    Callback = (_, response) => rejected = response == null };
+prefix.Invoke(null, new object[] { badLocal });
+badLocal.Callback(badLocal, new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = "{}" });
+Check(rejected, "invalid local directory hidden from game callback");
+RecNetPlugin.Patches.SendRequestPatch.Reset();
+Plugin.Settings = automatic;
 int callbacks = 0;
 BestHTTP.HTTPRequest Start(string url, BestHTTP.HTTPMethods method = BestHTTP.HTTPMethods.Get)
 {

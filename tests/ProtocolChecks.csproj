@@ -4,6 +4,7 @@
     <TargetFramework>net6.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
+    <None Include="../config/local-hosts.example;../config/local-services.json" Link="config/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../Integration/*.cs" />
     <Compile Include="../Patches/*.cs" />
     <Compile Remove="BepInExConfig/**/*.cs;LoaderApi/**/*.cs" />

@@ -7,7 +7,7 @@ use std::{
     process::Command,
 };
 use tempfile::NamedTempFile;
-pub const VERSION: &str = "0.5.4";
+pub const VERSION: &str = "0.5.5";
 const CFG: &str = "BepInEx/config/net.kromarec.patch.cfg";
 const RECEIPT: &str = "KromaRec-backups/installed.sha256";
 const LOADER: [&str; 4] = [
@@ -257,12 +257,12 @@ pub(crate) fn lock(root: &Path) -> Result<fs::File, String> {
     Ok(lock)
 }
 fn patch_bytes(root: &Path) -> Result<Vec<u8>, String> {
-    if let Some(expected) = option_env!("KROMAREC_PATCH_054_SHA256") {
+    if let Some(expected) = option_env!("KROMAREC_PATCH_055_SHA256") {
         let path = std::env::current_exe()
             .map_err(|e| e.to_string())?
             .with_file_name("KromaRec.Patch.dll");
         let bytes =
-            fs::read(path).map_err(|_| "Place the approved 0.5.4 DLL beside the launcher.")?;
+            fs::read(path).map_err(|_| "Place the approved 0.5.5 DLL beside the launcher.")?;
         if expected.len() != 64 || hash(&bytes) != expected {
             return Err("Approved patch SHA-256 mismatch.".into());
         }
@@ -358,7 +358,7 @@ mod tests {
         assert!(require_compatible(p).is_err());
         commit(p, b"new", None).unwrap();
         require_compatible(p).unwrap();
-        assert_eq!(fs::read_to_string(p.join(RECEIPT)).unwrap(), format!("0.5.4 {}\n", hash(b"new")));
+        assert_eq!(fs::read_to_string(p.join(RECEIPT)).unwrap(), format!("0.5.5 {}\n", hash(b"new")));
         restore_previous(p).unwrap();
         assert_eq!(fs::read(p.join(game::PATCH)).unwrap(), b"old");
         assert_eq!(fs::read(p.join(CFG)).unwrap(), b"keep");

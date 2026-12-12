@@ -23,11 +23,15 @@ impl Config {
         } else {
             default.ok_or("This build has no official discovery address. Select a custom server under Settings.")?
         };
-        origin(value)
+        let url = origin(value)?;
+        if url.scheme() == "http" && url.as_str() != "http://ns.rec.test:8080/" {
+            return Err("Use http://ns.rec.test:8080 for isolated test accounts only.".into());
+        }
+        Ok(url)
     }
     pub fn check(&self) -> Result<(), String> {
         if self.custom_server || !self.custom_origin.is_empty() {
-            origin(&self.custom_origin)?;
+            self.server(Some(&self.custom_origin))?;
         }
         for (name, colors) in &self.appearance.themes {
             if name.trim().is_empty() || name.len() > 64 {

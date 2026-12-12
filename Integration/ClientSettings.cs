@@ -14,6 +14,8 @@ internal sealed record ClientSettings(Uri Discovery, Uri Match, string NameServe
     {
         var discovery = ParseOrigin(backend, "Backend.BaseUrl");
         var matchOrigin = string.IsNullOrEmpty(match) ? null : ParseOrigin(match, "Backend.MatchUrl");
+        if (matchOrigin != null && discovery.Scheme != matchOrigin.Scheme)
+            throw new ArgumentException("Discovery and MatchUrl must use the same transport.");
         if (Uri.CheckHostName(host) != UriHostNameType.Dns &&
             !(IPAddress.TryParse(host, out var ip) && ip.AddressFamily == AddressFamily.InterNetwork &&
               host == ip.ToString()))
@@ -28,8 +30,25 @@ internal sealed record ClientSettings(Uri Discovery, Uri Match, string NameServe
         return new(discovery, matchOrigin, host, port, region, appId);
     }
 
+    internal bool LocalHttp => Discovery.Scheme == Uri.UriSchemeHttp;
+
+    internal static string LocalService(string key)
+    {
+        var label = key switch
+        {
+            "Matchmaking" => "match",
+            "Images" => "img",
+            "Notifications" => "notify",
+            "StringsCDN" => "strings-cdn",
+            _ => key.ToLowerInvariant()
+        };
+        return $"http://{label}.rec.test:8080";
+    }
+
     private static Uri ParseOrigin(string value, string key)
     {
+        var local = LocalService(key == "Backend.BaseUrl" ? "ns" : "Matchmaking");
+        if (value == local || value == local + "/") return new Uri(local);
         if (!TryParseOrigin(value, out var uri))
             throw new ArgumentException($"{key} must be an HTTPS origin without credentials, path, query or fragment.");
         return uri;
@@ -55,7 +74,7 @@ internal sealed record ClientSettings(Uri Discovery, Uri Match, string NameServe
     }
 
     internal static bool SameOrigin(Uri request, Uri origin) =>
-        request.Scheme == Uri.UriSchemeHttps && request.UserInfo.Length == 0 &&
+        request.Scheme == origin.Scheme && request.UserInfo.Length == 0 &&
         request.Port == origin.Port && string.Equals(request.IdnHost, origin.IdnHost, StringComparison.OrdinalIgnoreCase);
 
     internal bool IsMatchOrigin(Uri uri, Uri discovered = null) =>

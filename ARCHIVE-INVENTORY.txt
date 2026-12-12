@@ -58,6 +58,9 @@ SHA256SUMS
 STANDALONE-COMPATIBILITY.md
 STEAM-DEPENDENCY-AUDIT.md
 build.ps1
+config/local-hosts.example
+config/local-http.cfg
+config/local-services.json
 config/net.kromarec.patch.cfg
 global.json
 launcher/Cargo.lock
@@ -107,3 +110,4 @@ tools/https_preflight.py
 verification-0.5.2.md
 verification-0.5.3.md
 verification-0.5.4.md
+verification-0.5.5.md

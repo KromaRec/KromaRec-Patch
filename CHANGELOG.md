@@ -1,3 +1,8 @@
+# 0.5.5 · 2026-12-12
+
+- Support explicit local HTTP for the default 0.10.7 test directory. Require isolated Windows hosts entries, exact service mapping and consistent transport. Reject invalid discovery bodies before passing them to the game.
+- Update Launcher origin handling, installer validation and local account, ticket and WS regression tests. Retain the EU defaults, public HTTPS and manifest-free build.
+
 # 0.5.4 · 2026-12-11
 
 - Set the configurable Luxon default to 192.168.1.219:5058, region eu, across plugin, examples, launcher and Setup. Preserve existing installs.

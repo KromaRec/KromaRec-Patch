@@ -1,3 +1,9 @@
+# 0.5.5
+
+The exact discovery URL http://ns.rec.test:8080 selects the isolated development profile. Keep the local directory fixture synchronized with 0.10.7 and the hosts example. Production uses HTTPS and WSS. Authentication, refresh and encrypted Photon admission stay with the existing clients and server. RecFlare's public SendRequest hook is retained with a configured authority and scheme. No native certificate override or automatic downgrade is used.
+
+Keep the quoted "-t:Rebuild", sibling-first and nested client discovery, -ClientPath, script-relative paths, both config tests and EU defaults. The 0.5.3 native load was confirmed by the developer. Verify 0.5.5 separately, including the game’s response to a rejected discovery body, WS selection and a two-client session.
+
 # Permanent European default · 2026-12-12
 
 Keep NameServerHost = 192.168.1.219, NameServerPort = 5058 and Region = eu in future versions across Patch, Client, Launcher, KromaRec and Luxon. Preserve explicit operator overrides. Existing installations must update the active BepInEx config, KROMAREC_PHOTON_REGION=eu and Luxon config.yml Regions list together. Protocol fixtures use loopback addresses only for isolation.

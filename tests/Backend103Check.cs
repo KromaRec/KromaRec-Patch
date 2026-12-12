@@ -30,8 +30,10 @@ internal static class Backend103Check
         }
 
         var map = await Fetch("ns", "/", HttpMethod.Get);
+        if (map.Contains("http://auth.rec.test:8080"))
+            settings = ClientSettings.Parse("http://ns.rec.test:8080", "", "127.0.0.1", 5058, "eu", app);
         var trace = StartupTrace.Read(map, settings, out var status);
-        if (trace == null || !trace.IsAccountChange(new Uri("https://auth.rec.test/connect/token")))
+        if (trace == null || !trace.IsAccountChange(new Uri(trace.Auth, "/connect/token")))
             throw new Exception(status);
         var signup = new Dictionary<string, string> {
             ["grant_type"] = "create_account", ["password"] = Guid.NewGuid().ToString("N"), ["ver"] = "20230414"
@@ -64,7 +66,7 @@ internal static class Backend103Check
         var discoveryRequest = new BestHTTP.HTTPRequest { Uri = new Il2CppSystem.Uri("https://ns.rec.net/") };
         hook.Invoke(null, new object[] { discoveryRequest });
         discoveryRequest.Callback(discoveryRequest, new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = map });
-        var native = new BestHTTP.HTTPRequest { Uri = new Il2CppSystem.Uri("https://match.rec.test/player/connection-info") };
+        var native = new BestHTTP.HTTPRequest { Uri = new Il2CppSystem.Uri(new Uri(trace.Match, PhotonTicketCache.ConnectionInfo).AbsoluteUri) };
         hook.Invoke(null, new object[] { native });
         native.Callback(native, new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = renewedInfo });
         var peer = new ExitGames.Client.Photon.PhotonPeer { ServerAddress = "127.0.0.1:5058", IsEncryptionAvailable = true };
@@ -75,7 +77,7 @@ internal static class Backend103Check
             value.User != cache.Get(now).Subject || value.Parameters != cache.Get(now).Parameter216 || value.Mode != AuthMode.Custom)
             throw new Exception("Live connection-info did not reach the managed Photon adapter.");
         var change = new BestHTTP.HTTPRequest {
-            Uri = new Il2CppSystem.Uri("https://auth.rec.test/account/me/changepassword"),
+            Uri = new Il2CppSystem.Uri(new Uri(trace.Auth, "/account/me/changepassword").AbsoluteUri),
             MethodType = BestHTTP.HTTPMethods.Post
         };
         hook.Invoke(null, new object[] { change });
@@ -90,7 +92,7 @@ internal static class Backend103Check
             expected: HttpStatusCode.Unauthorized);
         // Switch accounts and consume the real second profile and ticket on the same adapter.
         var switchRequest = new BestHTTP.HTTPRequest {
-            Uri = new Il2CppSystem.Uri("https://auth.rec.test/connect/token"),
+            Uri = new Il2CppSystem.Uri(new Uri(trace.Auth, "/connect/token").AbsoluteUri),
             MethodType = BestHTTP.HTTPMethods.Post
         };
         hook.Invoke(null, new object[] { switchRequest });
@@ -100,7 +102,7 @@ internal static class Backend103Check
         var nextBearer = second.RootElement.GetProperty("access_token").GetString();
         using var secondProfile = JsonDocument.Parse(await Fetch("accounts", "/account/me", HttpMethod.Get, nextBearer));
         var nextPlayer = secondProfile.RootElement.GetProperty("accountId").GetInt64();
-        var nextRequest = new BestHTTP.HTTPRequest { Uri = new Il2CppSystem.Uri("https://match.rec.test/player/connection-info") };
+        var nextRequest = new BestHTTP.HTTPRequest { Uri = new Il2CppSystem.Uri(new Uri(trace.Match, PhotonTicketCache.ConnectionInfo).AbsoluteUri) };
         hook.Invoke(null, new object[] { nextRequest });
         nextRequest.Callback(nextRequest, new BestHTTP.HTTPResponse {
             StatusCode = 200, DataAsText = await Fetch("match", PhotonTicketCache.ConnectionInfo, HttpMethod.Get, nextBearer)
