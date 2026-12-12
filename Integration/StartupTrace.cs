@@ -4,7 +4,7 @@ using System.Collections.Generic;
 
 namespace RecNetPlugin;
 
-internal sealed record StartupTrace(Uri Auth, Uri Match)
+internal sealed record StartupTrace(Uri Auth, Uri Match, Uri Api)
 {
     internal const int MaxBytes = 131072;
     private static readonly string[] RequiredServices =
@@ -68,7 +68,11 @@ internal sealed record StartupTrace(Uri Auth, Uri Match)
                     return null;
             }
             foreach (var required in RequiredServices)
-                if (!services.ContainsKey(required)) return null;
+                if (!services.ContainsKey(required))
+                {
+                    outcome = $"missing service {required}";
+                    return null;
+                }
             if (settings.Match != null && !settings.IsMatchOrigin(services["Matchmaking"]))
             {
                 outcome = "MatchUrl differs from discovery";
@@ -76,12 +80,27 @@ internal sealed record StartupTrace(Uri Auth, Uri Match)
             }
 
             outcome = "service origins accepted";
-            return new(services["Auth"], services["Matchmaking"]);
+            return new(services["Auth"], services["Matchmaking"], services["API"]);
         }
         catch (JsonException)
         {
             return null;
         }
+    }
+
+    // Only the three startup requests with a known service and verb.
+    // Never let an endpoint supply an authority, scheme or fragment.
+    internal Uri StartupEndpoint(string relative, bool post)
+    {
+        if (string.IsNullOrEmpty(relative) || relative.Length > 4096 ||
+            relative.Contains('#') || relative.Contains('\\') ||
+            System.Linq.Enumerable.Any(relative, c => char.IsControl(c) || char.IsWhiteSpace(c))) return null;
+        if (relative[0] == '/') relative = relative[1..];
+        int query = relative.IndexOf('?');
+        var path = query < 0 ? relative : relative[..query];
+        if (post ? path != "api/gamesight/event" :
+            path is not ("api/gameconfigs/v1/all" or "api/config/v1/amplitude")) return null;
+        return new Uri(Api, relative);
     }
 
     internal bool IsAccountChange(Uri uri) =>

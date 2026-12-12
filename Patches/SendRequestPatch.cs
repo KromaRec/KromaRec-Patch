@@ -14,7 +14,13 @@ internal static class DiscoveryPatch
     internal static void Prefix(HTTPRequest __0)
     {
         var address = __0?.Uri;
-        if (address == null || !address.IsAbsoluteUri || !string.Equals(address.Host, "ns.rec.net", StringComparison.OrdinalIgnoreCase))
+        if (address == null) return;
+        if (!address.IsAbsoluteUri)
+        {
+            SendRequestPatch.ResolveRelative(__0);
+            return;
+        }
+        if (!string.Equals(address.Host, "ns.rec.net", StringComparison.OrdinalIgnoreCase))
             return;
         if (Uri.TryCreate(address.AbsoluteUri, UriKind.Absolute, out var uri))
             Route(__0, uri, Plugin.Settings);
@@ -54,16 +60,48 @@ internal static class SendRequestPatch
         }
     }
 
+    internal static void ResolveRelative(HTTPRequest request)
+    {
+        if (!Plugin.Settings.LocalHttp) return;
+        var method = request.MethodType;
+        if (method != HTTPMethods.Get && method != HTTPMethods.Post) return;
+        StartupTrace snapshot;
+        lock (Gate) snapshot = directoryAccepted ? directory : null;
+        var uri = snapshot?.StartupEndpoint(request.Uri.OriginalString, method == HTTPMethods.Post);
+        if (uri == null) return;
+        try { request.Uri = new Il2CppSystem.Uri(uri.AbsoluteUri); }
+        catch (Exception error)
+        {
+            Plugin.Log.LogWarning($"Cannot compose relative API request ({error.GetType().Name}).");
+            return;
+        }
+        request.MaxRedirects = 0;
+        if (Plugin.Debug.Value) Plugin.Log.LogInfo($"Resolved relative API request {uri.AbsolutePath}.");
+    }
+
     private static void Prefix(HTTPRequest __0)
     {
         long owner = Volatile.Read(ref lifetime);
         var address = __0?.Uri;
-        if (address == null || !Uri.TryCreate(address.AbsoluteUri, UriKind.Absolute, out var uri))
+        if (address == null) return;
+        if (!address.IsAbsoluteUri)
+        {
+            ResolveRelative(__0);
             return;
+        }
+        if (!Uri.TryCreate(address.AbsoluteUri, UriKind.Absolute, out var uri)) return;
         var settings = Plugin.Settings;
         // Also handle requests submitted directly to SendRequestImpl.
         uri = DiscoveryPatch.Route(__0, uri, settings);
         var method = __0.MethodType;
+        if (Plugin.Debug.Value && method is HTTPMethods.Get or HTTPMethods.Post &&
+            uri.AbsolutePath is "/api/gameconfigs/v1/all" or "/api/config/v1/amplitude" or "/api/gamesight/event")
+        {
+            StartupTrace current;
+            lock (Gate) current = directoryAccepted ? directory : null;
+            bool matched = current != null && ClientSettings.SameOrigin(uri, current.Api);
+            Plugin.Log.LogInfo($"BestHTTP startup {method} {uri.AbsolutePath} matches accepted API origin: {matched}.");
+        }
         bool discovery = method == HTTPMethods.Get && uri.AbsolutePath == "/" &&
             ClientSettings.SameOrigin(uri, settings.Discovery);
         bool connection = method == HTTPMethods.Get && uri.AbsolutePath == PhotonTicketCache.ConnectionInfo;
@@ -183,7 +221,12 @@ internal static class SendRequestPatch
                                 forwardBody = true;
                             }
                         }
-                        if (Plugin.Debug.Value) Plugin.Log.LogInfo($"RecNet discovery: {outcome}.");
+                        if (parsed == null) Plugin.Log.LogWarning($"RecNet discovery: {outcome}.");
+                        else if (Plugin.Debug.Value)
+                        {
+                            Plugin.Log.LogInfo($"RecNet discovery: {outcome}. API {parsed.Api.Scheme} port {parsed.Api.Port}.");
+                            CheckNativeUris(parsed);
+                        }
                     }
                     else if (!Plugin.Tickets.Complete(attempt, resp.DataAsText, settings,
                                  DateTimeOffset.UtcNow.ToUnixTimeSeconds()) && Plugin.Debug.Value)
@@ -195,6 +238,30 @@ internal static class SendRequestPatch
                 }
                 finally { original?.Invoke(req, forwardBody ? resp : null); }
             }));
+    }
+
+    // Check the actual IL2CPP URI constructor before forwarding discovery.
+    // This diagnostic never sends requests or changes the accepted response.
+    private static void CheckNativeUris(StartupTrace map)
+    {
+        foreach (var path in new[] { "api/gamesight/event", "api/gameconfigs/v1/all", "api/config/v1/amplitude" })
+        {
+            try
+            {
+                var expected = map.StartupEndpoint(path, path == "api/gamesight/event");
+                var native = new Il2CppSystem.Uri(expected.AbsoluteUri);
+                if (native.IsAbsoluteUri && Uri.TryCreate(native.AbsoluteUri, UriKind.Absolute, out var actual)
+                    && actual == expected) continue;
+                Plugin.Log.LogWarning($"IL2CPP URI mismatch for {path}.");
+                return;
+            }
+            catch (Exception error)
+            {
+                Plugin.Log.LogWarning($"IL2CPP URI rejected for {path} ({error.GetType().Name}).");
+                return;
+            }
+        }
+        Plugin.Log.LogInfo("IL2CPP constructed all three API URIs before RecNet callback.");
     }
 
     private static void TraceFailure(HTTPResponse response)

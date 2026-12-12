@@ -39,6 +39,29 @@ with tempfile.TemporaryDirectory() as work:
             sys.path.insert(0, str(release / "tools"))
             from rooms_smoke import HubSocket
 
+            def probe(host, method, path):
+                conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+                try:
+                    conn.request(method, path, headers={"Host": host})
+                    reply = conn.getresponse()
+                    return reply.status, reply.read()
+                finally:
+                    conn.close()
+
+            status, body = probe("ns.rec.test:8080", "GET", "/")
+            expected = json.loads((Path(__file__).resolve().parents[1] / "config/local-services.json").read_text())
+            assert status == 200 and json.loads(body) == expected and len(expected) == 33
+            for origin in expected.values():
+                status, _ = probe(origin.removeprefix("http://"), "GET", "/")
+                assert status < 500, (origin, status)
+            print("PASS | exact 33 service origins and HTTP responses (including route errors)")
+            for method, route in [("GET", "/api/gameconfigs/v1/all"), ("GET", "/api/config/v1/amplitude"),
+                                  ("POST", "/api/gamesight/event")]:
+                status, body = probe("api.rec.test:8080", method, route)
+                print(method, route, status)
+                if method == "GET":
+                    assert status == 200 and json.loads(body) is not None
+
             def post(host, route, body="", token=None):
                 connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
                 headers = {"Host": host + ".rec.test:8080", "Content-Type": "application/x-www-form-urlencoded"}

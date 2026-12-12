@@ -38,7 +38,15 @@ namespace BestHTTP {
 #endif
 }
 namespace Il2CppSystem {
-    internal sealed class Uri : System.Uri { public Uri(string s) : base(s) { } }
+    internal sealed class Uri : System.Uri
+    {
+        public static bool RejectApiHttp { get; set; }
+        public Uri(string s) : base(s, UriKind.RelativeOrAbsolute)
+        {
+            if (RejectApiHttp && s.StartsWith("http://api.rec.test:8080/", StringComparison.Ordinal))
+                throw new UriFormatException("Invalid URI scheme");
+        }
+    }
 }
 #if !LOADER_API_CHECK
 namespace HarmonyLib {
@@ -75,7 +83,7 @@ namespace RecNetPlugin {
     internal static class Plugin {
         internal static ClientSettings Settings;
         internal static readonly PhotonTicketCache Tickets = new();
-        internal static class Debug { public static bool Value => false; }
+        internal static class Debug { public static bool Value; }
         internal static class Log {
             internal static void LogWarning(string text) => Console.WriteLine(text);
             internal static void LogInfo(string text) => Console.WriteLine(text);

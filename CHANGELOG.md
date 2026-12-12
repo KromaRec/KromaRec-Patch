@@ -1,3 +1,9 @@
+# 0.5.6 · 2026-12-12
+
+- Retain the validated API origin. Guard relative BestHTTP URIs before reading AbsoluteUri. Resolve only the three known method and path pairs in isolated HTTP mode.
+- Add debug-only IL2CPP URI checks, API submission markers and missing-service reporting. Add local config to the build checks and align installer and launcher receipts.
+- Native notebook resolution remains open. See verification-0.5.6.md.
+
 # 0.5.5 · 2026-12-12
 
 - Support explicit local HTTP for the default 0.10.7 test directory. Require isolated Windows hosts entries, exact service mapping and consistent transport. Reject invalid discovery bodies before passing them to the game.

@@ -188,6 +188,46 @@ var badLocal = new BestHTTP.HTTPRequest { Uri = new Il2CppSystem.Uri("https://ns
 prefix.Invoke(null, new object[] { badLocal });
 badLocal.Callback(badLocal, new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = "{}" });
 Check(rejected, "invalid local directory hidden from game callback");
+var getPath = "api/gameconfigs/v1/all";
+var getRelative = new BestHTTP.HTTPRequest { Uri = new Il2CppSystem.Uri(getPath) };
+prefix.Invoke(null, new object[] { getRelative });
+Check(!getRelative.Uri.IsAbsoluteUri, "no routing before accepted directory");
+Plugin.Debug.Value = true;
+var localDiscovery = new BestHTTP.HTTPRequest { Uri = new Il2CppSystem.Uri("https://ns.rec.net/") };
+prefix.Invoke(null, new object[] { localDiscovery });
+localDiscovery.Callback(localDiscovery, new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = localMap });
+Check(localDiscovery.Uri.AbsoluteUri == "http://ns.rec.test:8080/", "discovery port");
+foreach (var path in new[] { getPath, "api/config/v1/amplitude", "api/gamesight/event" })
+{
+    var req = new BestHTTP.HTTPRequest { Uri = new Il2CppSystem.Uri(path + "?a=%2B&b=x%2Fy"),
+        MethodType = path.Contains("gamesight") ? BestHTTP.HTTPMethods.Post : BestHTTP.HTTPMethods.Get };
+    if (path != getPath) RecNetPlugin.Patches.DiscoveryPatch.Prefix(req);
+    prefix.Invoke(null, new object[] { req });
+    Check(req.Uri.AbsoluteUri == "http://api.rec.test:8080/" + path + "?a=%2B&b=x%2Fy" &&
+          req.MaxRedirects == 0, "compose API URI once and preserve scheme, port and escapes");
+}
+// Simulated constructor policy only. The optional probe must not drop valid discovery.
+bool forwarded = false;
+var probe = new BestHTTP.HTTPRequest { Uri = new Il2CppSystem.Uri("https://ns.rec.net/"),
+    Callback = (_, response) => forwarded = response != null };
+prefix.Invoke(null, new object[] { probe });
+Il2CppSystem.Uri.RejectApiHttp = true;
+try { probe.Callback(probe, new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = localMap }); }
+finally { Il2CppSystem.Uri.RejectApiHttp = false; }
+Check(forwarded, "failed URI diagnostic preserves valid response");
+Plugin.Debug.Value = false;
+var localTrace = StartupTrace.Read(localMap, localSettings, out _);
+foreach (var bad in new[] { "https://evil.test/", "//evil.test/", "../" + getPath, "http:/" + getPath,
+                            getPath + "#frag", "api/gamesight/event", "api/unrelated", "api/../" + getPath })
+    Check(localTrace.StartupEndpoint(bad, false) == null, "deny ambiguous or unexpected endpoint");
+Check(trace.StartupEndpoint("/" + getPath, false).AbsoluteUri == "https://api.rec.test/" + getPath,
+    "preserve HTTPS");
+var customApi = StartupTrace.Read(discovery.Replace("https://api.rec.test", "https://api.rec.test:8443"), settings, out _);
+Check(customApi.StartupEndpoint(getPath, false).Port == 8443, "custom HTTPS port");
+Check(StartupTrace.Read(localMap.Replace("\"API\"", "\"Other\""), localSettings, out _) == null,
+    "reject missing local API");
+Check(StartupTrace.Read(discovery.Replace("\"API\"", "\"Other\""), settings, out var missing) == null &&
+    missing == "missing service API", "identify missing required key");
 RecNetPlugin.Patches.SendRequestPatch.Reset();
 Plugin.Settings = automatic;
 int callbacks = 0;

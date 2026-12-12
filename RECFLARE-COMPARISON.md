@@ -1,3 +1,7 @@
+# 0.5.6 · Routing
+
+RecFlare Patches/SendRequestPatch.cs sets the host through UriBuilder on an existing ns.rec.net request. That preserves the original scheme and port. KromaRec replaces the discovery authority and scheme with the configured origin, then validates the returned map. The local resolver uses the API service's own port. Neither SendRequest hook can repair an exception thrown before the request exists. RecFlare's approach supplies no evidence that the game accepts cleartext service URLs.
+
 # 0.5.4 trust comparison
 
 The upstream README explicitly documents skipping server certificate validation. Its SendRequest patch replaces the ns.rec.net host and its Photon postfix configures the SDK. KromaRec uses the same public request entry, preserves the configured HTTPS port and observes the internal callback once for directory and ticket state. It retains BestHTTP certificate checks and application protections. Upstream success therefore cannot establish trust for KromaRec.

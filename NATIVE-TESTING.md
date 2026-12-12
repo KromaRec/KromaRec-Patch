@@ -1,4 +1,13 @@
-# 0.5.5 acceptance on Windows x64
+# 0.5.6 acceptance on Windows x64
+
+## First run for notebook
+
+Use the isolated disposable profile in README.md. Set Debug = true under [General] for one fresh process. Stop before login if bootstrap fails.
+
+1. Expect discovery via HTTP on port 8080 and service origins accepted. A missing-service warning means the response was rejected.
+2. Check for IL2CPP constructed all three API URIs. This checks only the URI class before the discovery callback. A rejection here identifies a lower-level failure.
+3. Look for Resolved relative API request or BestHTTP startup with an origin match. If neither appears for a failing path after a successful probe, investigate construction before transport. Compare against a separately configured trusted HTTPS deployment with the same backend data.
+4. Correlate only method, path and status with the server. Require HTTP 200 on both config GETs. Track Gamesight separately. Disable debug again. Never share raw credentials or session data.
 
 ## Standalone management
 
@@ -9,12 +18,12 @@
 
 ## Platform-dependent game acceptance
 
-1. Run the local compatibility checks, record the loader version and build using BUILDING.md. Confirm the protected game starts through its supported platform flow. Check for the 0.5.5 hook installation line.
+1. Run the local compatibility checks, record the loader version and build using BUILDING.md. Confirm the protected game starts through its supported platform flow. Check for the 0.5.6 hook installation line.
 2. Enable General.Debug, run both trust checks, then confirm the native discovery callback accepts the directory. Compare the first failing stage if the checks disagree.
 3. Log in with a disposable local account, verify the profile and load the dorm. Confirm connection-info succeeds and Luxon admits the same account through NameServer, Master and Game.
 4. Check the SDK’s actual ServerAddress at the initial auth boundary (particularly with DNS names). Verify the AppSettings factory and marker-based auth-object readback against the real generated wrappers. If a binding differs, record only type names, signatures and marker readback. Keep tokens and account data out of logs.
 5. Join two authorized clients to the same instance. Exercise events, leave/rejoin, logout and account switch. Check the previous ticket is rejected after revocation. Measure native CPU/RAM and record telemetry settings readback.
-6. Build and install the signed-off DLL using the 0.5.5 installer, then rerun setup to verify an existing config survives repair.
+6. Build and install the signed-off DLL using the 0.5.6 installer, then rerun setup to verify an existing config survives repair.
 
 The managed fixtures in tests represent API shapes for deterministic regression tests. They cannot establish IL2CPP marshaling, Harmony detours, native TLS, platform startup, VR or rendered gameplay.
 

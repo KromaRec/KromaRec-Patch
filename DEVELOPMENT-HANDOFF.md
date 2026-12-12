@@ -1,3 +1,11 @@
+# 0.5.6 · URI construction
+
+Windows 0.5.5 loaded with local HTTP. The supplied log records Invalid URI scheme during construction of three API requests before notebook. It contains neither the constructed URL nor a throwing method for the exception. A null reference precedes the errors and a dictionary lookup fails later during shutdown. Neither has a key or caller that ties it to discovery. All required keys exist on the disposable 0.10.7 server.
+
+Confirmed code defect in 0.5.5: SendRequestImpl read AbsoluteUri even for relative input. Managed System.Uri throws InvalidOperationException in that case. This alone does not reproduce the native message. The 0.5.6 resolver can only run if RecNet hands BestHTTP a request. The simulated URI policy failure exercises diagnostic isolation only. Keep the two stages separate.
+
+Use NATIVE-TESTING.md to locate the first missing marker. If construction stops upstream, capture a symbolized exception stack and the scheme and port only. Check the actual RecNet builder before any further hook changes. Never log query strings, tokens or request bodies. Keep HTTPS validation, the isolated local allowlist, EU settings, quoted "-t:Rebuild", both layouts, -ClientPath and all config checks.
+
 # 0.5.5
 
 The exact discovery URL http://ns.rec.test:8080 selects the isolated development profile. Keep the local directory fixture synchronized with 0.10.7 and the hosts example. Production uses HTTPS and WSS. Authentication, refresh and encrypted Photon admission stay with the existing clients and server. RecFlare's public SendRequest hook is retained with a configured authority and scheme. No native certificate override or automatic downgrade is used.

@@ -7,7 +7,7 @@ using HarmonyLib;
 
 namespace RecNetPlugin;
 
-[BepInPlugin(Id, "KromaRec Patch (20230414)", "0.5.5")]
+[BepInPlugin(Id, "KromaRec Patch (20230414)", "0.5.6")]
 public class Plugin : BasePlugin
 {
     internal const string Id = "net.kromarec.patch";
@@ -83,7 +83,7 @@ public class Plugin : BasePlugin
         }
         if (DisableTelemetry.Value)
             Patches.UnityTelemetryPatch.Apply();
-        Log.LogInfo("KromaRec 0.5.5 hooks installed.");
+        Log.LogInfo("KromaRec 0.5.6 hooks installed.");
     }
 
     public override bool Unload()
