@@ -14,7 +14,7 @@ internal static class Backend103Check
     {
         const string app = "7a6eafd9-8a49-47bd-98da-c743525a3e72";
         var settings = ClientSettings.Parse("https://ns.rec.test", "https://match.rec.test",
-            "127.0.0.1", 5058, "us", app);
+            "127.0.0.1", 5058, "eu", app);
         using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false });
         client.BaseAddress = new Uri($"http://127.0.0.1:{port}");
         async Task<string> Fetch(string host, string path, HttpMethod method, string bearer = null,

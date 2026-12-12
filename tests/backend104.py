@@ -20,7 +20,7 @@ with tempfile.TemporaryDirectory() as work:
     env = {k: v for k, v in os.environ.items() if not k.startswith("KROMAREC_")}
     env.update(KROMAREC_DOMAIN="rec.test", KROMAREC_BIND=f"127.0.0.1:{port}",
                KROMAREC_PASSWORD_SIGNUP="true", KROMAREC_JWT_SECRET=secrets.token_hex(32),
-               KROMAREC_DB=str(Path(work) / "client-test.db"), KROMAREC_PHOTON_REGION="us",
+               KROMAREC_DB=str(Path(work) / "client-test.db"), KROMAREC_PHOTON_REGION="eu",
                KROMAREC_PHOTON_REALTIME_APP_ID="7a6eafd9-8a49-47bd-98da-c743525a3e72")
     process = subprocess.Popen([release / "bin/kromarec"], cwd=release, env=env, stderr=subprocess.PIPE)
     try:

@@ -12,3 +12,6 @@
 | NOT TESTED | Public Internet certificate deployment and actual LAN endpoints. Native resource use. |
 
 The 0.5.3 game log confirms routing followed by certificate-stage failure. These tests establish no native TLS fix. Run tests/ProtocolChecks.csproj, tests/backend104.py with the backend directory, tests/preflight104.py with its binary, tests/schannel_cli.py on Linux, and tools/encrypted_luxon_probe.py with the 0.10.6 directory to reproduce the targeted checks.
+## EU correction
+
+PASS managed regression, both examples, launcher and installer default checks, live backend account switching and encrypted Luxon loopback with eu. Used existing 0.10.6 binary with explicit region. Offline Rust rebuild blocked by missing argon2 dependency. Compiled fallback, CloudRegion override and physical LAN pending.

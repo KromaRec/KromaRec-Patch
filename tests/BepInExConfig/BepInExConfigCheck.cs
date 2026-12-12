@@ -20,7 +20,7 @@ try
         config.Bind("Photon", "RealtimeAppId", "").Value);
     if (!validate && !config.Bind("Analytics", "DisableTelemetry", false).Value)
         throw new Exception("Telemetry opt-out missing from example.");
-    if (!validate && (settings.NameServer != "192.168.1.219" || settings.NamePort != 5058 || settings.Region != "us"))
+    if (!validate && (settings.NameServer != "192.168.1.219" || settings.NamePort != 5058 || settings.Region != "eu"))
         throw new Exception("Photon defaults differ from the example.");
     if (validate)
         Console.WriteLine("CONFIG_VALID");

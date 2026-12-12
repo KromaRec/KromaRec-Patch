@@ -39,7 +39,7 @@ if (args.Length == 2 && args[0] == "--disposable-loopback-port")
     return;
 }
 var settings = ClientSettings.Parse("https://ns.rec.test:8443", "https://match.rec.test",
-    "127.0.0.1", 5058, "us", App);
+    "127.0.0.1", 5058, "eu", App);
 
 Check(settings.RewriteDiscovery(new Uri("https://NS.rec.net/v1/a%2Fb?x=%2B&x=b")) ==
       "https://ns.rec.test:8443/v1/a%2Fb?x=%2B&x=b", "preserves path/query and configured port");
@@ -67,9 +67,9 @@ catch (MissingMemberException) { }
 
 foreach (var url in new[] { "http://ns.rec.test", "https://u@ns.rec.test", "https://ns.rec.test/path", "https://ns.rec.test/a/..", "https://ns.rec.test//",
                             "https://ns.rec.test/?key=value", "https://ns.rec.test/#fragment" })
-    Invalid(() => ClientSettings.Parse(url, "https://match.rec.test", "127.0.0.1", 5058, "us", App));
-Invalid(() => ClientSettings.Parse("https://ns.rec.test", "https://match.rec.test", "::1", 5058, "us", App));
-Invalid(() => ClientSettings.Parse("https://ns.rec.test", "https://match.rec.test", "127.0.0.1", 0, "us", App));
+    Invalid(() => ClientSettings.Parse(url, "https://match.rec.test", "127.0.0.1", 5058, "eu", App));
+Invalid(() => ClientSettings.Parse("https://ns.rec.test", "https://match.rec.test", "::1", 5058, "eu", App));
+Invalid(() => ClientSettings.Parse("https://ns.rec.test", "https://match.rec.test", "127.0.0.1", 0, "eu", App));
 Invalid(() => ClientSettings.Parse("https://ns.rec.test", "https://match.rec.test", "127.0.0.1", 5058, "US", "bad"));
 
 var cache = new PhotonTicketCache();
@@ -99,7 +99,7 @@ Check(!cache.Complete(first, Response(jwt), settings, Now), "duplicate callback 
 var second = cache.Invalidate();
 Check(!cache.Complete(first, Response(jwt), settings, Now) && cache.Get(Now) == null, "ignore stale login callback");
 foreach (var body in new[] { "{", "{}", Response(Token(Now)), Response(Token(Now+900, "wrong")),
-                             Response(Token(Now+900, sub: "00123")), Response(jwt, region: "eu"),
+                             Response(Token(Now+900, sub: "00123")), Response(jwt, region: "asia"),
                              Response("a.b.c&token=bad"), Response(jwt, app: "wrong") })
     Check(!cache.Complete(second, body, settings, Now) && cache.Get(Now) == null, "reject bad ticket");
 Check(cache.Complete(second, Response(jwt), settings, Now), "fresh callback accepted");
@@ -152,7 +152,7 @@ Check(StartupTrace.Read(discovery.Replace("https://cdn.rec.test", settings.Disco
 Check(StartupTrace.Read(discovery.Replace("\"Geo\"", "\"Extra\""), settings, out _) == null, "reject missing Geo service");
 var trace = StartupTrace.Read(discovery, settings, out var outcome);
 Check(trace != null && outcome == "service origins accepted", "discovery map and normalized MatchUrl");
-var automatic = ClientSettings.Parse("https://ns.rec.test:8443", "", "127.0.0.1", 5058, "us", App);
+var automatic = ClientSettings.Parse("https://ns.rec.test:8443", "", "127.0.0.1", 5058, "eu", App);
 var directory = StartupTrace.Read(discovery.Replace(":443/", ":444/"), automatic, out outcome);
 var advertised = new Uri("https://match.rec.test:444/player/connection-info");
 Check(directory != null && !automatic.IsMatchOrigin(advertised) &&
@@ -387,5 +387,5 @@ static string Token(long expires, string aud = App, string sub = "123") =>
         { ["sub"] = sub, ["aud"] = aud, ["exp"] = expires, ["rn.env"] = "prod", ["kromarec_use"] = "photon-realtime" }))
     + "." + Base64("test-signature");
 
-static string Response(string jwt, string region = "us", string app = App) => JsonSerializer.Serialize(new
+static string Response(string jwt, string region = "eu", string app = App) => JsonSerializer.Serialize(new
     { success = true, value = new { photonAuthToken = jwt, photonRealtimeAppId = app, photonRegion = region } });

@@ -29,7 +29,7 @@ public class Plugin : BasePlugin
         var match = Config.Bind("Backend", "MatchUrl", "", "Optional match HTTPS origin. Leave empty to use the validated discovery directory.");
         var host = Config.Bind("Photon", "NameServerHost", "192.168.1.219", "Luxon NameServer DNS name or IPv4 address.");
         var port = Config.Bind("Photon", "NameServerPort", 5058, "Luxon NameServer UDP port.");
-        var region = Config.Bind("Photon", "Region", "us", "Luxon region.");
+        var region = Config.Bind("Photon", "Region", "eu", "Luxon region.");
         var app = Config.Bind("Photon", "RealtimeAppId", "7a6eafd9-8a49-47bd-98da-c743525a3e72", "KromaRec Realtime UUID.");
         DisableTelemetry = Config.Bind("Analytics", "DisableTelemetry", true,
             "Request the Unity Analytics and Performance Reporting opt-outs.");

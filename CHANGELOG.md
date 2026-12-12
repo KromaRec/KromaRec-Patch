@@ -1,6 +1,6 @@
 # 0.5.4 · 2026-12-11
 
-- Set the configurable Luxon default to 192.168.1.219:5058, region us, across plugin, examples, launcher and Setup. Preserve existing installs.
+- Set the configurable Luxon default to 192.168.1.219:5058, region eu, across plugin, examples, launcher and Setup. Preserve existing installs.
 - Add a Schannel check against the installed BaseUrl and correlate recent discovery logs. Test all required service certificates on demand. A supplied private CA augments normal public roots in the diagnostic process.
 - Retry declined Unity settings once at a subsequent AppSettings call on the loading thread. Guard the public HTTP hook against relative URIs.
 - Retain encrypted tickets, callback ownership and the manifest-free build fixes.

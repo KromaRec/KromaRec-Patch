@@ -20,7 +20,11 @@ The game performs account login and renewal. Both explicit and automatic match s
 
 Close the game. Back up the old DLL outside plugins, replace it with the 0.5.4 Release DLL and preserve your existing configuration. For managed installations update through the rebuilt launcher or Setup to refresh the receipt. Check for the 0.5.4 hooks installed line. Use the supported desktop launch mode if VR is unavailable.
 
-For an existing installation edit BepInEx\config\net.kromarec.patch.cfg if needed. Set Photon.NameServerHost to 192.168.1.219, NameServerPort to 5058 and Region to us for this LAN. This host is the UDP endpoint. Discovery still uses https://ns.rec.test. Close the game before editing.
+## EU defaults for existing deployments
+
+KromaRec-0.10.6-EU contains only changed backend files. Merge them into the matching 0.10.6 source tree and rebuild to update the compiled fallback and PhotonConfig.CloudRegion. Set KROMAREC_PHOTON_REGION=eu in the active server environment. Merge packaging/luxon.config.example.yml into Luxon's active config.yml, preserving your local options. Restart both services. The LAN example assumes NameServer, Master and Game share the same host. Keep the private gate on loopback.
+
+For an existing installation edit BepInEx\config\net.kromarec.patch.cfg if needed. Set Photon.NameServerHost to 192.168.1.219, NameServerPort to 5058 and Region to eu for this LAN. This host is the UDP endpoint. Discovery still uses https://ns.rec.test. Close the game before editing.
 
 ### Check the native TLS failure
 

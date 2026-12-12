@@ -25,3 +25,12 @@ for file in (root / "build.ps1", root / "KromaRecClient/KromaRecSetup.iss",
              root / "KromaRecClient/scripts/Build-Installer.ps1"):
     assert "Get-Game.ps1" not in file.read_text()
 print("PASS | version alignment, acquisition isolation, platform boundaries and embedded compile inputs")
+
+for path, entries in {
+    "Plugin.cs": ['"NameServerHost", "192.168.1.219"', '"NameServerPort", 5058', '"Region", "eu"'],
+    "launcher/ui/main.slint": ['photon-host: "192.168.1.219"', 'photon-port: "5058"', 'photon-region: "eu"'],
+    "KromaRecClient/KromaRecSetup.iss": ["PhotonPage.Values[0] := '192.168.1.219'", "PhotonPage.Values[1] := '5058'", "PhotonPage.Values[2] := 'eu'"],
+}.items():
+    source = (root / path).read_text()
+    assert all(entry in source for entry in entries), path
+print("PASS | European Photon defaults")

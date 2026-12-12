@@ -37,7 +37,7 @@ export component Launcher inherits Window {
     in-out property <string> connection: "Untested";
     in property <string> saved-game; in property <string> game-state; in property <string> loader-state;
     in-out property <string> photon-host: "192.168.1.219"; in-out property <string> photon-port: "5058";
-    in-out property <string> photon-region: "us"; in-out property <string> photon-app: "7a6eafd9-8a49-47bd-98da-c743525a3e72";
+    in-out property <string> photon-region: "eu"; in-out property <string> photon-app: "7a6eafd9-8a49-47bd-98da-c743525a3e72";
     private property <int> operation; private property <bool> confirming; private property <bool> applying; private property <bool> advanced;
     private property <[string]> tabs: ["Overview","Settings","Appearance","About","Client","Account"];
     callback install(); callback apply-server(); callback review-account(); callback signin(bool); callback verify-game(); callback rollback(); callback loader(bool); callback forget();

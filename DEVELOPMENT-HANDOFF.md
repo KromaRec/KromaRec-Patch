@@ -1,3 +1,7 @@
+# Permanent European default · 2026-12-12
+
+Keep NameServerHost = 192.168.1.219, NameServerPort = 5058 and Region = eu in future versions across Patch, Client, Launcher, KromaRec and Luxon. Preserve explicit operator overrides. Existing installations must update the active BepInEx config, KROMAREC_PHOTON_REGION=eu and Luxon config.yml Regions list together. Protocol fixtures use loopback addresses only for isolation.
+
 # 0.5.4 handoff
 
 The developer confirmed native 0.5.3 hooks and a GET targeting ns.rec.test:443. LegacyTlsAuthentication.NotifyServerCertificate still reported user_canceled(90) before summer. Routing is confirmed. Certificate acceptance remains open. See README for the differential test. Check a fresh process with Debug enabled and correlate its time with Caddy. Never infer successful gameplay from a managed or wire test.
