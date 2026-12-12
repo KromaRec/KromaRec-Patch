@@ -9,7 +9,9 @@ try
 {
     File.Copy(args[0], temporary, true);
     var config = new ConfigFile(temporary, false) { SaveOnConfigSet = false };
-    if (!validate && (!config.Bind("General", "Enabled", false).Value || config.Bind("General", "Debug", true).Value))
+    bool development = Path.GetFileName(args[0]) is "local-http.cfg" or "net.kromarec.patch.cfg";
+    if (!validate && (!config.Bind("General", "Enabled", false).Value ||
+        config.Bind("General", "Debug", !development).Value != development))
         throw new Exception("General flags were not parsed from the example.");
     var settings = ClientSettings.Parse(
         config.Bind("Backend", "BaseUrl", "").Value,
@@ -18,6 +20,11 @@ try
         config.Bind("Photon", "NameServerPort", 0).Value,
         config.Bind("Photon", "Region", "").Value,
         config.Bind("Photon", "RealtimeAppId", "").Value);
+    if (!validate && (settings.AppId != "7a6eafd9-8a49-47bd-98da-c743525a3e72" ||
+        (development && (!settings.LocalHttp || settings.Match != null)) ||
+        (Path.GetFileName(args[0]) == "https.cfg" && settings.LocalHttp) ||
+        (Path.GetFileName(args[0]) == "local-tls-services.cfg" && !settings.LocalTlsServices)))
+        throw new Exception("Unexpected transport, match pin or RealtimeAppId.");
     if (!validate && !config.Bind("Analytics", "DisableTelemetry", false).Value)
         throw new Exception("Telemetry opt-out missing from example.");
     if (!validate && (settings.NameServer != "192.168.1.219" || settings.NamePort != 5058 || settings.Region != "eu"))

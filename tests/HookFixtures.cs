@@ -122,3 +122,8 @@ namespace UnityEngine.Analytics {
         public static bool limitUserTracking { get; set; }
     }
 }
+
+#if !LOADER_API_CHECK
+// Synthetic Cecil input only. This is not a proposed native signature.
+internal class CDMLNBEJKKH { public CDMLNBEJKKH(string example) {} }
+#endif

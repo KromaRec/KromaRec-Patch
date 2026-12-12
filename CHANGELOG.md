@@ -1,3 +1,9 @@
+# 0.5.8 · 2026-12-12
+
+- Align empty MatchUrl with the launcher for isolated HTTP discovery. Accept a complete allowlisted HTTP or HTTPS directory before the game callback. Reject mixed maps and mid-session downgrades.
+- Align development examples, plugin and Setup defaults. Preserve explicit pins, a separate HTTPS template, EU Photon settings and existing user configs.
+- Include a focused wrapper signature report in build.ps1 and add live directory, constructor-input, listener and installer tests. No new runtime hooks. Native notebook resolution remains unverified.
+
 # 0.5.7 · 2026-12-12
 
 - Support an explicit HTTP discovery and HTTPS services test profile, with exact validation of all 33 service origins before the game callback. Retain the existing isolated HTTP and regular HTTPS profiles.

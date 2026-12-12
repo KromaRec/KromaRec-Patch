@@ -30,3 +30,15 @@ try {
     }
     Write-Output 'PASS | fixture signatures accepted and invalid static binding rejected'
 } finally { $assembly.Dispose() }
+
+# Use a synthetic declaration to exercise the metadata reader without inferring a game signature.
+$fixture = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
+New-Item -ItemType Directory -Path $fixture | Out-Null
+try {
+    Copy-Item -LiteralPath $file -Destination (Join-Path $fixture 'RecNet.Test.dll')
+    $lines = & "$PSScriptRoot/../scripts/Get-RecNetSignatures.ps1" -InteropPath $fixture
+    if (!($lines -match 'CDMLNBEJKKH::.ctor\(System.String example\)') -or
+        ($lines -contains 'UNRESOLVED CDMLNBEJKKH::.ctor') -or
+        !($lines -contains 'UNRESOLVED FACHPIFDBPF::.ctor')) { throw 'Incorrect wrapper report.' }
+    Write-Output 'PASS | startup signature reader distinguishes fixture and missing declarations'
+} finally { Remove-Item -LiteralPath $fixture -Recurse -Force }

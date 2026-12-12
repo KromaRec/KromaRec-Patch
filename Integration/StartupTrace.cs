@@ -49,7 +49,8 @@ internal sealed record StartupTrace(Uri Auth, Uri Match, Uri Api)
             var root = json.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
                 return null;
-            // Backend 0.10.6 assigns a distinct HTTPS authority to every service.
+            // An empty match override follows the whole directory, never individual entries.
+            bool? tls = settings.Match == null ? null : settings.LocalTlsServices;
             var origins = new HashSet<Uri> { settings.Discovery };
             var services = new Dictionary<string, Uri>(StringComparer.Ordinal);
             foreach (var entry in root.EnumerateObject())
@@ -59,11 +60,12 @@ internal sealed record StartupTrace(Uri Auth, Uri Match, Uri Api)
                 Uri origin;
                 if (settings.LocalHttp)
                 {
+                    tls ??= value.StartsWith("https://", StringComparison.Ordinal);
                     if (Array.IndexOf(RequiredServices, entry.Name) < 0 ||
-                        value != ClientSettings.LocalService(entry.Name, settings.LocalTlsServices))
+                        value != ClientSettings.LocalService(entry.Name, tls.Value))
                     {
-                        outcome = settings.LocalTlsServices ? "expected pinned local HTTPS services" :
-                            "expected isolated HTTP services";
+                        outcome = tls.Value ? "expected complete local HTTPS directory" :
+                            "expected complete isolated HTTP directory";
                         return null;
                     }
                     origin = new Uri(value);

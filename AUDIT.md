@@ -1,9 +1,17 @@
-# Incremental audit 0.5.7
+# Incremental review · 0.5.8
 
-The native 0.5.6 trace shows discovery accepted and three independent URI constructions before the game callback. These probes take known strings. They do not execute RecNet's own service selection, initialization or scheme policy. The subsequent null reference and three construction errors precede notebook. No matching submission marker appears. GAKPBGEJKCI reports a failed web request and BootSequence.IFBHEMGGLOB reports startup failure. Neither is established as the original throw site. The later dictionary error follows navigation disposal. No missing key or causal linkage is present in the log.
+## Windows evidence from 0.5.7
 
-All 33 KromaRec origins matched the live 0.10.8 test instance. Both GETs and the POST returned 200. The earlier 404 is resolved server-side. The log lacks the final URI and throwing frame, so malformed composition, an initialization issue and a RecNet-specific scheme restriction remain possible. See RECFLARE-COMPARISON.md for the three absent reporting labels. No unsupported labels were added.
+All three construction exceptions have the same earliest recorded frame CDMLNBEJKKH..ctor, called through FACHPIFDBPF..ctor and CDMLNBEJKKH.GPGHDDABLEF from NDFLHBFOIGB+CNKMFIAEBDB.MoveNext. The factory role is inferred from call order. The earlier probe instantiates Il2CppSystem.Uri with prepared absolute strings. It never invokes the RecNet constructors. No matching BestHTTP startup submission appeared. Neither actual argument values nor the throwing instruction are present. The stack cannot decide between a scheme policy, a malformed argument, or missing initialization.
 
-The original same-scheme check and HTTP-only local allowlist excluded real TLS services when the directory itself used HTTP. ClientSettings and StartupTrace now allow only the explicit local match pin and the exact HTTPS map together. Setup and Launcher recognize the profile. Launcher retargeting refuses to replace the exact local HTTPS pin with plain HTTP. The server must serve that directory before the callback. No response bytes, callback order or native policy are altered.
+NOEJICCJIPP.KJMINOEBABI appears first in the preceding null report, then NDFLHBFOIGB.CEKNNIFPOPG and CHNLCOIEBMH+MALENFONBBN.Invoke. The shared type makes initialization relevant but does not prove causation. The later key failure is in the startup coroutine after the request failures. Its dictionary and key remain unknown. No entries were invented and no exceptions were suppressed.
 
-Final diff review covered changed routing, optional event registration and removal, build and deployment settings, embedded source lists and tests. The debug listener can only report frames Unity supplies. It does not record messages, parameter values or file paths. Static discovery requires synchronized host mappings, trusted certificates and a restricted LAN. Prefer full HTTPS outside the experiment.
+## Confirmed mismatch and change
+
+RecFlare's Patches/SendRequestPatch.cs changes the host of an existing request. Its server apps/ns/src/endpoints.ts returns HTTPS origins. See RECFLARE-COMPARISON.md for source links. These files supply no declarations for the reported private methods. The launcher already accepted either complete local map. In 0.5.7 StartupTrace selected HTTP unconditionally for empty MatchUrl, rejecting the split HTTPS directory before the callback. That defect affected the comparison profile. It does not explain the recorded accepted HTTP map.
+
+StartupTrace now infers one transport for the entire exact local allowlist when unpinned. All required keys, distinct origins, fixed port and host checks precede callback delivery. SendRequestPatch locks the service transport to TLS after an accepted secure map until reset. A first plaintext discovery cannot authenticate its sender. Use the explicit HTTPS pin or direct HTTPS for persistent protection. No URL masquerading, TLS overrides, fake response, additional global hook or backend changes.
+
+## Scope and limitations
+
+Reviewed the release diff for configuration selection, callback ordering, session reset, signature inspection, installer and launcher output. The new Cecil reader checks selected generated assemblies only. Unresolved declarations or stripped arguments remain possible. No local genuine game metadata was available. No assumption about a proprietary constructor signature entered production code. The exact HTTP profile may still produce notebook.

@@ -59,12 +59,13 @@ Check(StartupTrace.Read(localMap.Replace("auth.rec.test", "attacker.example"), l
 Invalid(() => ClientSettings.Parse("http://ns.example.org:8080", "", "192.168.1.219", 5058, "eu", App));
 Invalid(() => ClientSettings.Parse("https://ns.rec.test", "http://match.rec.test:8080", "192.168.1.219", 5058, "eu", App));
 var splitSettings = ClientSettings.Parse("http://ns.rec.test:8080", "https://match.rec.test", "192.168.1.219", 5058, "eu", App);
-var splitMap = System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "config/local-tls-services.json"));
+var splitMap = args.Length == 1 && args[0] == "--tls-directory-stdin" ?
+    Console.ReadLine() : System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "config/local-tls-services.json"));
 var splitTrace = StartupTrace.Read(splitMap, splitSettings, out _);
 Check(splitTrace?.Api.AbsoluteUri == "https://api.rec.test/" && splitTrace.Match == splitSettings.Match &&
       splitTrace.IsAccountChange(new Uri("https://auth.rec.test/connect/token")), "TLS service initialization");
 Check(StartupTrace.Read(localMap, splitSettings, out _) == null &&
-      StartupTrace.Read(splitMap, localSettings, out _) == null &&
+      StartupTrace.Read(splitMap, localSettings, out _)?.Api == splitTrace.Api &&
       StartupTrace.Read(splitMap.Replace("https://api.rec.test", "http://api.rec.test:8080"), splitSettings, out _) == null &&
       StartupTrace.Read(splitMap.Replace("https://api.rec.test", "https://api.invalid"), splitSettings, out _) == null,
       "strict directory pin, no downgrade or mixed map");
@@ -202,18 +203,38 @@ Plugin.Settings = automatic;
 var prefix = typeof(RecNetPlugin.Patches.SendRequestPatch).GetMethod("Prefix",
     System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
 Plugin.Settings = localSettings;
-Plugin.Settings = splitSettings;
+var pinnedHttp = ClientSettings.Parse("http://ns.rec.test:8080", "http://match.rec.test:8080", "192.168.1.219", 5058, "eu", App);
+Check(StartupTrace.Read(splitMap, pinnedHttp, out _) == null, "honor explicit HTTP match");
+Check(StartupTrace.Read(splitMap.Replace("https://auth.rec.test", "http://auth.rec.test:8080"), localSettings, out _) == null,
+    "auto selection rejects one mixed origin");
+Check(StartupTrace.Read(localMap.Replace("http://api.rec.test:8080", "https://api.rec.test"), localSettings, out _) == null,
+    "reject partial service upgrade");
+Check(StartupTrace.Read(null, localSettings, out _) == null &&
+    StartupTrace.Read(splitMap.Replace("\"https://api.rec.test\"", "null"), localSettings, out _) == null, "reject null directory or API");
+
 bool initialized = false;
 var splitRequest = new BestHTTP.HTTPRequest { Uri = new Il2CppSystem.Uri("https://ns.rec.net/"),
     Callback = (_, response) => {
         using var doc = JsonDocument.Parse(response.DataAsText);
         var api = doc.RootElement.GetProperty("API").GetString();
-        initialized = new Il2CppSystem.Uri(api + "/api/gameconfigs/v1/all").Scheme == "https";
+        foreach (var route in new[] { "api/gamesight/event", "api/gameconfigs/v1/all", "api/config/v1/amplitude" })
+        {
+            var arg = new Il2CppSystem.Uri(new Uri(new Uri(api), route).AbsoluteUri);
+            Check(arg.Scheme == "https" && arg.Host == "api.rec.test" && arg.Port == 443 &&
+                arg.AbsolutePath == "/" + route, "startup arguments from forwarded directory");
+        }
+        initialized = System.Linq.Enumerable.Count(doc.RootElement.EnumerateObject()) == 33;
     } };
 prefix.Invoke(null, new object[] { splitRequest });
 Il2CppSystem.Uri.RejectApiHttp = true;
 try { splitRequest.Callback(splitRequest, new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = splitMap }); }
 finally { Il2CppSystem.Uri.RejectApiHttp = false; }
+bool refused = false;
+var downgrade = new BestHTTP.HTTPRequest { Uri = new Il2CppSystem.Uri("https://ns.rec.net/"),
+    Callback = (_, response) => refused = response == null };
+prefix.Invoke(null, new object[] { downgrade });
+downgrade.Callback(downgrade, new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = localMap });
+Check(refused, "block service downgrade until reset");
 Check(initialized && splitRequest.Uri.AbsoluteUri == "http://ns.rec.test:8080/", "HTTP directory and actual HTTPS origins before callback");
 RecNetPlugin.Patches.SendRequestPatch.Reset();
 Plugin.Settings = localSettings;

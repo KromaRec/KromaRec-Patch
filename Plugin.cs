@@ -7,7 +7,7 @@ using HarmonyLib;
 
 namespace RecNetPlugin;
 
-[BepInPlugin(Id, "KromaRec Patch (20230414)", "0.5.7")]
+[BepInPlugin(Id, "KromaRec Patch (20230414)", "0.5.8")]
 public class Plugin : BasePlugin
 {
     internal const string Id = "net.kromarec.patch";
@@ -24,9 +24,9 @@ public class Plugin : BasePlugin
         if (harmony != null) return;
         Log = base.Log;
         var enabled = Config.Bind("General", "Enabled", true, "Enable the KromaRec client integration.");
-        Debug = Config.Bind("General", "Debug", false, "Log discovery and sanitized HTTP outcomes.");
-        var backend = Config.Bind("Backend", "BaseUrl", "https://ns.rec.test", "HTTPS discovery or isolated http://ns.rec.test:8080 for test accounts.");
-        var match = Config.Bind("Backend", "MatchUrl", "", "Optional matching service origin. Leave empty to use the validated discovery directory.");
+        Debug = Config.Bind("General", "Debug", true, "Log discovery and sanitized HTTP outcomes.");
+        var backend = Config.Bind("Backend", "BaseUrl", "http://ns.rec.test:8080", "HTTPS discovery or isolated http://ns.rec.test:8080 for test accounts.");
+        var match = Config.Bind("Backend", "MatchUrl", "", "Leave empty to follow the validated directory. Pin https://match.rec.test for local TLS services.");
         var host = Config.Bind("Photon", "NameServerHost", "192.168.1.219", "Luxon NameServer DNS name or IPv4 address.");
         var port = Config.Bind("Photon", "NameServerPort", 5058, "Luxon NameServer UDP port.");
         var region = Config.Bind("Photon", "Region", "eu", "Luxon region.");
@@ -85,7 +85,7 @@ public class Plugin : BasePlugin
         if (Debug.Value) StartupFrames.Start();
         if (DisableTelemetry.Value)
             Patches.UnityTelemetryPatch.Apply();
-        Log.LogInfo("KromaRec 0.5.7 hooks installed.");
+        Log.LogInfo("KromaRec 0.5.8 hooks installed.");
     }
 
     public override bool Unload()

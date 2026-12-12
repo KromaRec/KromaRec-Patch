@@ -44,6 +44,7 @@ internal static class SendRequestPatch
     private static int pendingSessionChanges;
     private static StartupTrace directory;
     private static bool directoryAccepted;
+    private static bool requireLocalTls;
 
     private static long lifetime;
 
@@ -54,6 +55,7 @@ internal static class SendRequestPatch
             Interlocked.Increment(ref lifetime);
             epoch++;
             directory = null;
+            requireLocalTls = false;
             directoryAccepted = false;
             pendingSessionChanges = 0;
             Plugin.Tickets.Invalidate();
@@ -214,6 +216,16 @@ internal static class SendRequestPatch
                         lock (Gate)
                         {
                             if (epoch != attempt) return;
+                            // Never let an HTTP rediscovery lower the service transport mid-session.
+                            if (settings.LocalHttp && parsed != null)
+                            {
+                                if (parsed.Api.Scheme == "https") requireLocalTls = true;
+                                else if (requireLocalTls)
+                                {
+                                    outcome = "refused local service downgrade";
+                                    parsed = null;
+                                }
+                            }
                             directoryAccepted = parsed != null;
                             if (directoryAccepted)
                             {

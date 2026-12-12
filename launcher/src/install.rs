@@ -7,7 +7,7 @@ use std::{
     process::Command,
 };
 use tempfile::NamedTempFile;
-pub const VERSION: &str = "0.5.7";
+pub const VERSION: &str = "0.5.8";
 const CFG: &str = "BepInEx/config/net.kromarec.patch.cfg";
 const RECEIPT: &str = "KromaRec-backups/installed.sha256";
 const LOADER: [&str; 4] = [
@@ -137,7 +137,13 @@ impl Photon {
         {
             return Err("Enter the server's lowercase Realtime App ID.".into());
         }
-        Ok(format!("[General]\nEnabled = true\nDebug = false\n\n[Backend]\nBaseUrl = {}\nMatchUrl = {}\n\n[Photon]\nNameServerHost = {host}\nNameServerPort = {port}\nRegion = {region}\nRealtimeAppId = {app}\n\n[Analytics]\nDisableTelemetry = true\n",ns.origin().ascii_serialization(),m.origin().ascii_serialization()))
+        let local = ns.scheme() == "http";
+        let match_origin = if local && m.scheme() == "http" {
+            String::new()
+        } else {
+            m.origin().ascii_serialization()
+        };
+        Ok(format!("[General]\nEnabled = true\nDebug = {}\n\n[Backend]\nBaseUrl = {}\nMatchUrl = {}\n\n[Photon]\nNameServerHost = {host}\nNameServerPort = {port}\nRegion = {region}\nRealtimeAppId = {app}\n\n[Analytics]\nDisableTelemetry = true\n", local, ns.origin().ascii_serialization(), match_origin))
     }
 }
 pub(crate) fn checked(root: &Path, rel: &str) -> Result<PathBuf, String> {
@@ -257,12 +263,12 @@ pub(crate) fn lock(root: &Path) -> Result<fs::File, String> {
     Ok(lock)
 }
 fn patch_bytes(root: &Path) -> Result<Vec<u8>, String> {
-    if let Some(expected) = option_env!("KROMAREC_PATCH_057_SHA256") {
+    if let Some(expected) = option_env!("KROMAREC_PATCH_058_SHA256") {
         let path = std::env::current_exe()
             .map_err(|e| e.to_string())?
             .with_file_name("KromaRec.Patch.dll");
         let bytes =
-            fs::read(path).map_err(|_| "Place the approved 0.5.7 DLL beside the launcher.")?;
+            fs::read(path).map_err(|_| "Place the approved 0.5.8 DLL beside the launcher.")?;
         if expected.len() != 64 || hash(&bytes) != expected {
             return Err("Approved patch SHA-256 mismatch.".into());
         }
@@ -349,6 +355,17 @@ fn restore_previous(root: &Path) -> Result<(), String> {
 mod tests {
     use super::*;
     #[test]
+    fn development_defaults_and_service_pin() {
+        let photon = Photon { host: "192.168.1.219".into(), port: "5058".into(),
+            region: "eu".into(), app: "7a6eafd9-8a49-47bd-98da-c743525a3e72".into() };
+        let ns = url::Url::parse("http://ns.rec.test:8080").unwrap();
+        let http = url::Url::parse("http://match.rec.test:8080").unwrap();
+        let tls = url::Url::parse("https://match.rec.test").unwrap();
+        let cfg = photon.config(&ns, &http).unwrap();
+        assert!(cfg.contains("Debug = true") && cfg.contains("MatchUrl = \n"));
+        assert!(photon.config(&ns, &tls).unwrap().contains("MatchUrl = https://match.rec.test"));
+    }
+    #[test]
     fn local_repair_restores_receipt_without_platform_or_network() {
         let d = tempfile::tempdir().unwrap();
         let p = d.path();
@@ -358,7 +375,7 @@ mod tests {
         assert!(require_compatible(p).is_err());
         commit(p, b"new", None).unwrap();
         require_compatible(p).unwrap();
-        assert_eq!(fs::read_to_string(p.join(RECEIPT)).unwrap(), format!("0.5.7 {}\n", hash(b"new")));
+        assert_eq!(fs::read_to_string(p.join(RECEIPT)).unwrap(), format!("0.5.8 {}\n", hash(b"new")));
         restore_previous(p).unwrap();
         assert_eq!(fs::read(p.join(game::PATCH)).unwrap(), b"old");
         assert_eq!(fs::read(p.join(CFG)).unwrap(), b"keep");

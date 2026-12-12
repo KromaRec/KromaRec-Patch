@@ -122,7 +122,19 @@ with tempfile.TemporaryDirectory() as tmp:
                                 resp.read()
                             finally:
                                 conn.close()
-                        print("PASS | TLS startup routes and strict upstream scheme")
+                        conn = http.client.HTTPSConnection("ns.rec.test", context=ssl.create_default_context(cafile=str(root)), timeout=5)
+                        try:
+                            conn.request("GET", "/")
+                            res = conn.getresponse()
+                            assert res.status == 200
+                            import json
+                            directory = json.loads(res.read())
+                            assert len(directory) == 33
+                        finally:
+                            conn.close()
+                        subprocess.run(["dotnet", "run", "--project", "tests/ProtocolChecks.csproj", "-c", "Release", "--", "--tls-directory-stdin"],
+                            cwd=Path(__file__).resolve().parents[1], input=json.dumps(directory) + "\n", text=True, check=True, timeout=90)
+                        print("PASS | TLS startup routes, strict upstream scheme and managed consumption of live directory")
                     verify("https://ns.rec.test", ca=str(root))
                     verify("https://ns.rec.test", "https://match.rec.test", str(root), tls12=True, all_services=True)
                     try:

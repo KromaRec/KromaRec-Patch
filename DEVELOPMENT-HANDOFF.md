@@ -1,3 +1,9 @@
+# 0.5.8 · 2026-12-12
+
+The supplied 0.5.7 Windows log confirms successful HTTP discovery and three failures with the same first constructor frame, CDMLNBEJKKH..ctor. See AUDIT.md. No genuine Interop was available here. Preserve obj/RecNet-signatures.txt from a genuine build for comparison with the actual exception stack. Never publish proprietary assemblies, credentials or raw logs.
+
+The default development profile uses Debug true and empty MatchUrl. A plain 0.10.8 local-http backend still supplies HTTP. Use the split profile or fully trusted HTTPS to test the scheme hypothesis. The default profile recognizes the split map without another config edit. For persistent downgrade protection pin the TLS profile explicitly. Keep the EU defaults, original app ID, quoted "-t:Rebuild", both layouts, -ClientPath and manifest-free build.
+
 # 0.5.7 · 2026-12-12
 
 The developer confirmed native 0.5.6 loading, local discovery and three successful IL2CPP URI probes. No matching BestHTTP startup markers appear in the provided log. Do not repeat the relative URI fix. Retrieve the earliest Unity exception frames and compare actual HTTP and trusted HTTPS service runs using NATIVE-TESTING.md. Never assume a generated wrapper identifies a throwing method without its exception stack.

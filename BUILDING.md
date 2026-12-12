@@ -1,3 +1,7 @@
+# 0.5.8 build output
+
+The normal build also reads selected RecNet wrapper declarations using the loader’s existing Mono.Cecil and writes obj/RecNet-signatures.txt. It skips pointer-only wrapper constructors and marks missing members UNRESOLVED. The report lists candidate overloads and never contains runtime values. It cannot identify the called overload, prove native behavior or replace the production compile. Five configuration checks run before Release compilation. Keep the report outside the game.
+
 # Build on Windows x64
 
 Extract the complete archive to a source folder outside the game. Use x64 PowerShell, .NET SDK 6.0.428, an authorized local Rec Room 20230414 installation, BepInEx 6.0.0-pre.2 Unity IL2CPP win-x64 and the wrappers generated for that installation. Keep the entire BepInEx/interop directory. The SDK selection comes from global.json. PowerShell must permit running the project scripts under the machine’s existing policy. Setup and Launcher use Windows PowerShell for the same check.
@@ -6,7 +10,7 @@ Extract the complete archive to a source folder outside the game. Use x64 PowerS
 .\build.ps1 -GamePath "C:\Games\KromaRec-20230414"
 ~~~
 
-The script reads the local game and runs the managed regression, binding, configuration and loader API checks before a Release rebuild. Success prints the absolute path and SHA-256 of bin/Release/net6.0/KromaRec.Patch.dll, assembly version 0.5.7.0. On failure, ignore any older DLL. Build outputs are written to the source tree. Game acquisition and installation are separate operations.
+The script reads the local game and runs the managed regression, binding, configuration and loader API checks before a Release rebuild. Success prints the absolute path and SHA-256 of bin/Release/net6.0/KromaRec.Patch.dll, assembly version 0.5.8.0. On failure, ignore any older DLL. Build outputs are written to the source tree. Game acquisition and installation are separate operations.
 
 ## Local validation
 

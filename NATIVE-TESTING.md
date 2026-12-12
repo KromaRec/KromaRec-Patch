@@ -1,21 +1,11 @@
-# 0.5.7 comparison
+# Windows x64 acceptance · 0.5.8
 
-Start with direct HTTP in the existing isolated setup and a fresh game process. Repeat with the optional split profile in README.md or a trusted HTTPS deployment. Keep the client build and backend data constant. Enable KROMAREC_TRACE_STARTUP on the test server for this comparison only.
-
-With General.Debug enabled, look for Unity startup frame capture active and Unity startup scheme, null or key frames. The optional main-thread listener accepts up to ten matching reports and prints method names only. Stripped builds, worker-thread reports and exceptions logged without stacks may yield no frames. Use Player.log if unavailable. A logging frame alone is insufficient to identify the throwing method. Compare the first exception stack with the wrapper names in the authorized local build.
-
-Expect API http port 8080 or API https port 443 followed by BestHTTP startup origin matches and three backend 200 responses. Stop at any trust failure. If HTTPS reaches transport and HTTP consistently fails before it, retain real HTTPS. If both fail before transport, inspect the first null-reference stack and RecNet initialization. Do not infer the dictionary key from timing. Disable debug and server tracing after testing.
-
-# 0.5.7 acceptance on Windows x64
-
-## First run for notebook
-
-Use the isolated disposable profile in README.md. Set Debug = true under [General] for one fresh process. Stop before login if bootstrap fails.
-
-1. Expect discovery via HTTP on port 8080 and service origins accepted. A missing-service warning means the response was rejected.
-2. Check for IL2CPP constructed all three API URIs. This checks only the URI class before the discovery callback. A rejection here identifies a lower-level failure.
-3. Look for Resolved relative API request or BestHTTP startup with an origin match. If neither appears for a failing path after a successful probe, investigate construction before transport. Compare against a separately configured trusted HTTPS deployment with the same backend data.
-4. Correlate only method, path and status with the server. Require HTTP 200 on both config GETs. Track Gamesight separately. Disable debug again. Never share raw credentials or session data.
+1. Close the game. Follow BUILDING.md with the authorized 20230414 installation, Unity 2020.3.33f1 and genuine generated Interop. Keep the DLL SHA-256 and obj/RecNet-signatures.txt locally. Check both constructor families and the factory. A missing declaration is inconclusive.
+2. Install a single 0.5.8 DLL and preserve the previous config outside the game. Use a disposable database, test identity and isolated hosts. Enable backend KROMAREC_TRACE_STARTUP temporarily. Leave Debug true for this comparison.
+3. Run direct HTTP once with the supplied development config. Record only the scheme, port, first method names and status codes. Confirm discovery and distinguish the Uri probe from actual BestHTTP startup submissions.
+4. Close the game. Follow the split deployment in README.md, retaining the same blank MatchUrl. Verify the served GET / is the exact 33-entry HTTPS map and TLS trust is valid. Restart and expect API https port 443. Alternatively use config/https.cfg and the operator's trusted HTTPS discovery address. Never accept invalid certificates.
+5. Check POST /api/gamesight/event, GET /api/gameconfigs/v1/all and GET /api/config/v1/amplitude for HTTP 200 on the server. Require progress past notebook. If both transports fail, compare the earliest null frame and the constructor overloads. If only HTTPS works, retain it and pin the match origin. The tests differ in both scheme and port, so this alone cannot prove an HTTP ban.
+6. Only after successful startup test login, refresh, account switch, encrypted admission and two authorized clients. Disable tracing. To roll back, restore the previous DLL and configuration together.
 
 ## Standalone management
 
@@ -26,12 +16,12 @@ Use the isolated disposable profile in README.md. Set Debug = true under [Genera
 
 ## Platform-dependent game acceptance
 
-1. Run the local compatibility checks, record the loader version and build using BUILDING.md. Confirm the protected game starts through its supported platform flow. Check for the 0.5.7 hook installation line.
+1. Run the local compatibility checks, record the loader version and build using BUILDING.md. Confirm the protected game starts through its supported platform flow. Check for the 0.5.8 hook installation line.
 2. Enable General.Debug, run both trust checks, then confirm the native discovery callback accepts the directory. Compare the first failing stage if the checks disagree.
 3. Log in with a disposable local account, verify the profile and load the dorm. Confirm connection-info succeeds and Luxon admits the same account through NameServer, Master and Game.
 4. Check the SDK’s actual ServerAddress at the initial auth boundary (particularly with DNS names). Verify the AppSettings factory and marker-based auth-object readback against the real generated wrappers. If a binding differs, record only type names, signatures and marker readback. Keep tokens and account data out of logs.
 5. Join two authorized clients to the same instance. Exercise events, leave/rejoin, logout and account switch. Check the previous ticket is rejected after revocation. Measure native CPU/RAM and record telemetry settings readback.
-6. Build and install the signed-off DLL using the 0.5.7 installer, then rerun setup to verify an existing config survives repair.
+6. Build and install the signed-off DLL using the 0.5.8 installer, then rerun setup to verify an existing config survives repair.
 
 The managed fixtures in tests represent API shapes for deterministic regression tests. They cannot establish IL2CPP marshaling, Harmony detours, native TLS, platform startup, VR or rendered gameplay.
 
