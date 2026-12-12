@@ -39,6 +39,15 @@ if (args.Length == 2 && args[0] == "--disposable-loopback-port")
     return;
 }
 var localSettings = ClientSettings.Parse("http://ns.rec.test:8080", "", "192.168.1.219", 5058, "eu", App);
+Check(StartupFrames.Names("at Foo.Bar (secret) in C:/secret.cs\nUnityEngine.Debug:LogException (x)\nhttps://unsafe.example/secret(x)") ==
+    "Foo.Bar > UnityEngine.Debug.LogException", "Unity frame names omit arguments and paths");
+Check(StartupFrames.Names(null) == "unavailable", "no invented frame");
+StartupFrames.Start(typeof(UnityLogFixture));
+StartupFrames.Start(typeof(UnityLogFixture));
+Check(UnityLogFixture.Listener?.GetInvocationList().Length == 1, "one Unity listener");
+UnityLogFixture.Listener("Invalid URI scheme", "at Example.Test (private-marker)", 0);
+StartupFrames.Stop();
+Check(UnityLogFixture.Listener == null, "remove Unity listener");
 var localHosts = System.IO.File.ReadAllLines(System.IO.Path.Combine(AppContext.BaseDirectory, "config/local-hosts.example"));
 Check(StartupTrace.CheckHosts(localHosts), "complete isolated hosts");
 Check(!StartupTrace.CheckHosts(localHosts[1..]), "missing name server");
@@ -49,6 +58,17 @@ Check(StartupTrace.Read(localMap.Replace("auth.rec.test", "attacker.example"), l
     "reject remote auth");
 Invalid(() => ClientSettings.Parse("http://ns.example.org:8080", "", "192.168.1.219", 5058, "eu", App));
 Invalid(() => ClientSettings.Parse("https://ns.rec.test", "http://match.rec.test:8080", "192.168.1.219", 5058, "eu", App));
+var splitSettings = ClientSettings.Parse("http://ns.rec.test:8080", "https://match.rec.test", "192.168.1.219", 5058, "eu", App);
+var splitMap = System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "config/local-tls-services.json"));
+var splitTrace = StartupTrace.Read(splitMap, splitSettings, out _);
+Check(splitTrace?.Api.AbsoluteUri == "https://api.rec.test/" && splitTrace.Match == splitSettings.Match &&
+      splitTrace.IsAccountChange(new Uri("https://auth.rec.test/connect/token")), "TLS service initialization");
+Check(StartupTrace.Read(localMap, splitSettings, out _) == null &&
+      StartupTrace.Read(splitMap, localSettings, out _) == null &&
+      StartupTrace.Read(splitMap.Replace("https://api.rec.test", "http://api.rec.test:8080"), splitSettings, out _) == null &&
+      StartupTrace.Read(splitMap.Replace("https://api.rec.test", "https://api.invalid"), splitSettings, out _) == null,
+      "strict directory pin, no downgrade or mixed map");
+Invalid(() => ClientSettings.Parse("http://ns.rec.test:8080", "https://match.invalid", "192.168.1.219", 5058, "eu", App));
 var settings = ClientSettings.Parse("https://ns.rec.test:8443", "https://match.rec.test",
     "127.0.0.1", 5058, "eu", App);
 
@@ -181,6 +201,21 @@ Check(StartupTrace.Read(discovery.Replace("https://cdn", "http://cdn"), settings
 Plugin.Settings = automatic;
 var prefix = typeof(RecNetPlugin.Patches.SendRequestPatch).GetMethod("Prefix",
     System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+Plugin.Settings = localSettings;
+Plugin.Settings = splitSettings;
+bool initialized = false;
+var splitRequest = new BestHTTP.HTTPRequest { Uri = new Il2CppSystem.Uri("https://ns.rec.net/"),
+    Callback = (_, response) => {
+        using var doc = JsonDocument.Parse(response.DataAsText);
+        var api = doc.RootElement.GetProperty("API").GetString();
+        initialized = new Il2CppSystem.Uri(api + "/api/gameconfigs/v1/all").Scheme == "https";
+    } };
+prefix.Invoke(null, new object[] { splitRequest });
+Il2CppSystem.Uri.RejectApiHttp = true;
+try { splitRequest.Callback(splitRequest, new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = splitMap }); }
+finally { Il2CppSystem.Uri.RejectApiHttp = false; }
+Check(initialized && splitRequest.Uri.AbsoluteUri == "http://ns.rec.test:8080/", "HTTP directory and actual HTTPS origins before callback");
+RecNetPlugin.Patches.SendRequestPatch.Reset();
 Plugin.Settings = localSettings;
 bool rejected = false;
 var badLocal = new BestHTTP.HTTPRequest { Uri = new Il2CppSystem.Uri("https://ns.rec.net/"),

@@ -7,7 +7,7 @@ using HarmonyLib;
 
 namespace RecNetPlugin;
 
-[BepInPlugin(Id, "KromaRec Patch (20230414)", "0.5.6")]
+[BepInPlugin(Id, "KromaRec Patch (20230414)", "0.5.7")]
 public class Plugin : BasePlugin
 {
     internal const string Id = "net.kromarec.patch";
@@ -65,7 +65,8 @@ public class Plugin : BasePlugin
                 Log.LogError($"Cannot verify local hosts ({error.GetType().Name}).");
                 return;
             }
-            Log.LogWarning("Local HTTP enabled. Use disposable test accounts only.");
+            if (Settings.LocalTlsServices) Log.LogInfo("All 33 local services require HTTPS on port 443.");
+            Log.LogWarning("Local HTTP discovery enabled. Use disposable test accounts only.");
         }
         harmony = new Harmony(Id);
         try
@@ -81,9 +82,10 @@ public class Plugin : BasePlugin
             Log.LogError($"Could not install required hooks ({error.GetType().Name}).");
             return;
         }
+        if (Debug.Value) StartupFrames.Start();
         if (DisableTelemetry.Value)
             Patches.UnityTelemetryPatch.Apply();
-        Log.LogInfo("KromaRec 0.5.6 hooks installed.");
+        Log.LogInfo("KromaRec 0.5.7 hooks installed.");
     }
 
     public override bool Unload()
@@ -91,6 +93,7 @@ public class Plugin : BasePlugin
         if (harmony == null) return true;
         try
         {
+            StartupFrames.Stop();
             harmony.UnpatchSelf();
             harmony = null;
             return true;

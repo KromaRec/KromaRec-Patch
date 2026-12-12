@@ -7,7 +7,7 @@ use std::{
     process::Command,
 };
 use tempfile::NamedTempFile;
-pub const VERSION: &str = "0.5.6";
+pub const VERSION: &str = "0.5.7";
 const CFG: &str = "BepInEx/config/net.kromarec.patch.cfg";
 const RECEIPT: &str = "KromaRec-backups/installed.sha256";
 const LOADER: [&str; 4] = [
@@ -257,12 +257,12 @@ pub(crate) fn lock(root: &Path) -> Result<fs::File, String> {
     Ok(lock)
 }
 fn patch_bytes(root: &Path) -> Result<Vec<u8>, String> {
-    if let Some(expected) = option_env!("KROMAREC_PATCH_056_SHA256") {
+    if let Some(expected) = option_env!("KROMAREC_PATCH_057_SHA256") {
         let path = std::env::current_exe()
             .map_err(|e| e.to_string())?
             .with_file_name("KromaRec.Patch.dll");
         let bytes =
-            fs::read(path).map_err(|_| "Place the approved 0.5.6 DLL beside the launcher.")?;
+            fs::read(path).map_err(|_| "Place the approved 0.5.7 DLL beside the launcher.")?;
         if expected.len() != 64 || hash(&bytes) != expected {
             return Err("Approved patch SHA-256 mismatch.".into());
         }
@@ -358,7 +358,7 @@ mod tests {
         assert!(require_compatible(p).is_err());
         commit(p, b"new", None).unwrap();
         require_compatible(p).unwrap();
-        assert_eq!(fs::read_to_string(p.join(RECEIPT)).unwrap(), format!("0.5.6 {}\n", hash(b"new")));
+        assert_eq!(fs::read_to_string(p.join(RECEIPT)).unwrap(), format!("0.5.7 {}\n", hash(b"new")));
         restore_previous(p).unwrap();
         assert_eq!(fs::read(p.join(game::PATCH)).unwrap(), b"old");
         assert_eq!(fs::read(p.join(CFG)).unwrap(), b"keep");
@@ -422,6 +422,9 @@ fn retarget(original: &str, ns: &url::Url, m: &url::Url) -> Result<String, Strin
                     }
                     found[i] = true;
                     let (prefix, rest) = line.split_once('=').unwrap();
+                    if i == 1 && rest.trim().eq_ignore_ascii_case("https://match.rec.test") && m.scheme() == "http" {
+                        return Err("Refusing to overwrite the HTTPS service pin with a plaintext match origin.".into());
+                    }
                     let leading = rest.trim_end_matches(['\r', '\n']);
                     output.push_str(prefix);
                     output.push('=');
@@ -477,6 +480,9 @@ mod configuration_tests {
             old.replacen("https://old.test", "https://ns.test", 1)
                 .replace("https://old.test", "https://match.test")
         );
+        let local = url::Url::parse("http://ns.rec.test:8080").unwrap();
+        let plain = url::Url::parse("http://match.rec.test:8080").unwrap();
+        assert!(retarget("[Backend]\nBaseUrl=http://ns.rec.test:8080\nMatchUrl=https://match.rec.test", &local, &plain).is_err());
         assert!(retarget("[Backend]\nBaseUrl=x", &ns, &m).is_err());
         assert!(retarget("[Backend]\nBaseUrl=x\nBaseUrl=y\nMatchUrl=z", &ns, &m).is_err());
     }

@@ -1,3 +1,7 @@
+# 0.5.7 · Discovery
+
+[RecFlare SendRequest](https://github.com/recflare/patch/blob/68f42eb6614e4fa788603bc0dd8124527c382e30/Patches/SendRequestPatch.cs) receives an existing request. The [server map](https://github.com/recflare/server/blob/d130f08ecd98c2bf0209e296392bc012aa17246d/apps/ns/src/endpoints.ts) generates HTTPS origins and [GET /](https://github.com/recflare/server/blob/d130f08ecd98c2bf0209e296392bc012aa17246d/apps/ns/src/ns.app.ts) returns that map. KromaRec 0.10.8 src/main.rs omits BugReporting, DataCollection and GameLogs. Both include API. KromaRec local-http advertises HTTP with explicit port 8080. The optional split directory uses the 33 real KromaRec HTTPS origins, with no fabricated collectors or transport downgrade.
+
 # 0.5.6 · Routing
 
 RecFlare Patches/SendRequestPatch.cs sets the host through UriBuilder on an existing ns.rec.net request. That preserves the original scheme and port. KromaRec replaces the discovery authority and scheme with the configured origin, then validates the returned map. The local resolver uses the API service's own port. Neither SendRequest hook can repair an exception thrown before the request exists. RecFlare's approach supplies no evidence that the game accepts cleartext service URLs.

@@ -1,3 +1,9 @@
+# 0.5.7 · 2026-12-12
+
+The developer confirmed native 0.5.6 loading, local discovery and three successful IL2CPP URI probes. No matching BestHTTP startup markers appear in the provided log. Do not repeat the relative URI fix. Retrieve the earliest Unity exception frames and compare actual HTTP and trusted HTTPS service runs using NATIVE-TESTING.md. Never assume a generated wrapper identifies a throwing method without its exception stack.
+
+The 0.10.8 Gamesight route now returns 200. Preserve the exact local HTTP profile, the explicit HTTPS service pin, EU 192.168.1.219:5058 and unchanged RealtimeAppId. Keep the quoted "-t:Rebuild", sibling and nested resolution, -ClientPath, script-relative paths and both repository configs. No genuine 0.5.7 build or native result yet.
+
 # 0.5.6 · URI construction
 
 Windows 0.5.5 loaded with local HTTP. The supplied log records Invalid URI scheme during construction of three API requests before notebook. It contains neither the constructed URL nor a throwing method for the exception. A null reference precedes the errors and a dictionary lookup fails later during shutdown. Neither has a key or caller that ties it to discovery. All required keys exist on the disposable 0.10.7 server.

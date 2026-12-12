@@ -106,8 +106,10 @@ fn validate_origins(ns: &Url, doc: &serde_json::Value) -> Result<(), String> {
     if ns.scheme() == "http" {
         let expected: serde_json::Value = serde_json::from_str(include_str!("../../config/local-services.json"))
             .map_err(|_| "Invalid embedded development directory.")?;
-        if ns.as_str() != "http://ns.rec.test:8080/" || doc != &expected {
-            return Err("Unexpected local HTTP directory. Use the isolated 0.10.7 server.".into());
+        let secure: serde_json::Value = serde_json::from_str(include_str!("../../config/local-tls-services.json"))
+            .map_err(|_| "Invalid embedded TLS directory.")?;
+        if ns.as_str() != "http://ns.rec.test:8080/" || (doc != &expected && doc != &secure) {
+            return Err("Unexpected local HTTP directory. Use the isolated 0.10.8 server.".into());
         }
         return Ok(());
     }
@@ -309,6 +311,10 @@ fn isolated_http_directory() {
     assert!(validate_origins(&ns, &doc).is_ok());
     assert!(validate_origins(&origin("https://ns.rec.test").unwrap(), &doc).is_err());
     assert!(origin("http://ns.example.org:8080").is_err());
+    let mut tls: serde_json::Value = serde_json::from_str(include_str!("../../config/local-tls-services.json")).unwrap();
+    assert!(validate_origins(&ns, &tls).is_ok());
+    tls["API"] = doc["API"].clone();
+    assert!(validate_origins(&ns, &tls).is_err());
     doc["Auth"] = "http://other.rec.test:8080".into();
     assert!(validate_origins(&ns, &doc).is_err());
 }

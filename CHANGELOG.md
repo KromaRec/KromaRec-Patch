@@ -1,3 +1,9 @@
+# 0.5.7 · 2026-12-12
+
+- Support an explicit HTTP discovery and HTTPS services test profile, with exact validation of all 33 service origins before the game callback. Retain the existing isolated HTTP and regular HTTPS profiles.
+- Add optional sanitized Unity startup frames, four build configuration checks, launcher and Setup support, and 0.10.8 HTTP and TLS regressions.
+- No changes to the relative URI resolver, Photon admission, session lifecycle or certificate validation. Native notebook resolution remains open.
+
 # 0.5.6 · 2026-12-12
 
 - Retain the validated API origin. Guard relative BestHTTP URIs before reading AbsoluteUri. Resolve only the three known method and path pairs in isolated HTTP mode.

@@ -14,7 +14,8 @@ internal sealed record ClientSettings(Uri Discovery, Uri Match, string NameServe
     {
         var discovery = ParseOrigin(backend, "Backend.BaseUrl");
         var matchOrigin = string.IsNullOrEmpty(match) ? null : ParseOrigin(match, "Backend.MatchUrl");
-        if (matchOrigin != null && discovery.Scheme != matchOrigin.Scheme)
+        if (matchOrigin != null && discovery.Scheme != matchOrigin.Scheme &&
+            !(discovery.Scheme == "http" && matchOrigin == new Uri("https://match.rec.test")))
             throw new ArgumentException("Discovery and MatchUrl must use the same transport.");
         if (Uri.CheckHostName(host) != UriHostNameType.Dns &&
             !(IPAddress.TryParse(host, out var ip) && ip.AddressFamily == AddressFamily.InterNetwork &&
@@ -32,7 +33,10 @@ internal sealed record ClientSettings(Uri Discovery, Uri Match, string NameServe
 
     internal bool LocalHttp => Discovery.Scheme == Uri.UriSchemeHttp;
 
-    internal static string LocalService(string key)
+    // A configured HTTPS match pin selects TLS for the entire local directory.
+    internal bool LocalTlsServices => LocalHttp && Match?.Scheme == "https";
+
+    internal static string LocalService(string key, bool tls = false)
     {
         var label = key switch
         {
@@ -42,7 +46,7 @@ internal sealed record ClientSettings(Uri Discovery, Uri Match, string NameServe
             "StringsCDN" => "strings-cdn",
             _ => key.ToLowerInvariant()
         };
-        return $"http://{label}.rec.test:8080";
+        return tls ? $"https://{label}.rec.test" : $"http://{label}.rec.test:8080";
     }
 
     private static Uri ParseOrigin(string value, string key)

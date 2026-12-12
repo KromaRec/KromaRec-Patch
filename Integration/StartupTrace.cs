@@ -60,7 +60,12 @@ internal sealed record StartupTrace(Uri Auth, Uri Match, Uri Api)
                 if (settings.LocalHttp)
                 {
                     if (Array.IndexOf(RequiredServices, entry.Name) < 0 ||
-                        value != ClientSettings.LocalService(entry.Name)) return null;
+                        value != ClientSettings.LocalService(entry.Name, settings.LocalTlsServices))
+                    {
+                        outcome = settings.LocalTlsServices ? "expected pinned local HTTPS services" :
+                            "expected isolated HTTP services";
+                        return null;
+                    }
                     origin = new Uri(value);
                 }
                 else if (!ClientSettings.TryParseOrigin(value, out origin)) return null;

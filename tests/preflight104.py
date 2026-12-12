@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from https_preflight import verify
 
 binary = Path(sys.argv[1]).resolve()
-assert subprocess.check_output([binary, "--version"], text=True).strip() in ("KromaRec 0.10.4", "KromaRec 0.10.5", "KromaRec 0.10.6", "KromaRec 0.10.7")
+assert subprocess.check_output([binary, "--version"], text=True).strip() in ("KromaRec 0.10.4", "KromaRec 0.10.5", "KromaRec 0.10.6", "KromaRec 0.10.7", "KromaRec 0.10.8")
 with tempfile.TemporaryDirectory() as tmp:
     cert = Path(tmp) / "cert.pem"
     key = Path(tmp) / "key.pem"
@@ -41,6 +41,8 @@ with tempfile.TemporaryDirectory() as tmp:
     env = {k:v for k,v in os.environ.items() if not k.startswith("KROMAREC_")}
     env.update(KROMAREC_BIND=f"127.0.0.1:{port}", KROMAREC_DOMAIN="rec.test",
                KROMAREC_DB=str(Path(tmp) / "test.db"), KROMAREC_JWT_SECRET=secrets.token_hex(32))
+    if subprocess.check_output([binary, "--version"], text=True).strip() == "KromaRec 0.10.8":
+        env["KROMAREC_NETWORK_MODE"] = "https-proxy"
     backend = subprocess.Popen([binary], cwd=binary.parent.parent, env=env, stderr=subprocess.PIPE)
     try:
         assert b"KromaRec listening" in backend.stderr.readline()
@@ -56,12 +58,16 @@ with tempfile.TemporaryDirectory() as tmp:
                     return
                 upstream = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
                 try:
-                    upstream.request(self.command, self.path, headers={"Host": self.headers["Host"]})
+                    upstream.request(self.command, self.path, headers={"Host": self.headers["Host"], "X-Forwarded-Proto": "https"})
                     res = upstream.getresponse()
                     self.send_response(res.status)
                     self.send_header("Content-Type", res.getheader("Content-Type", "application/octet-stream"))
                     self.end_headers()
-                    self.wfile.write(res.read())
+                    body = res.read()
+                    if self.headers["Host"] == "ns.rec.test" and self.path == "/" and env.get("KROMAREC_NETWORK_MODE") == "https-proxy":
+                        import json
+                        assert json.loads(body) == json.loads((Path(__file__).resolve().parents[1] / "config/local-tls-services.json").read_text())
+                    self.wfile.write(body)
                 finally:
                     upstream.close()
 
@@ -106,6 +112,17 @@ with tempfile.TemporaryDirectory() as tmp:
                             assert reason in str(exc) and "secret-marker" not in str(exc), str(exc)
                         else:
                             raise AssertionError("failure was accepted")
+                    if env.get("KROMAREC_NETWORK_MODE") == "https-proxy":
+                        for verb, path in [("POST", "/api/gamesight/event"), ("GET", "/api/gameconfigs/v1/all"), ("GET", "/api/config/v1/amplitude")]:
+                            conn = http.client.HTTPSConnection("api.rec.test", context=ssl.create_default_context(cafile=str(root)), timeout=5)
+                            try:
+                                conn.request(verb, path)
+                                resp = conn.getresponse()
+                                assert resp.status == 200
+                                resp.read()
+                            finally:
+                                conn.close()
+                        print("PASS | TLS startup routes and strict upstream scheme")
                     verify("https://ns.rec.test", ca=str(root))
                     verify("https://ns.rec.test", "https://match.rec.test", str(root), tls12=True, all_services=True)
                     try:

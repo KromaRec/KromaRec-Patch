@@ -1,0 +1,9 @@
+# Incremental audit 0.5.7
+
+The native 0.5.6 trace shows discovery accepted and three independent URI constructions before the game callback. These probes take known strings. They do not execute RecNet's own service selection, initialization or scheme policy. The subsequent null reference and three construction errors precede notebook. No matching submission marker appears. GAKPBGEJKCI reports a failed web request and BootSequence.IFBHEMGGLOB reports startup failure. Neither is established as the original throw site. The later dictionary error follows navigation disposal. No missing key or causal linkage is present in the log.
+
+All 33 KromaRec origins matched the live 0.10.8 test instance. Both GETs and the POST returned 200. The earlier 404 is resolved server-side. The log lacks the final URI and throwing frame, so malformed composition, an initialization issue and a RecNet-specific scheme restriction remain possible. See RECFLARE-COMPARISON.md for the three absent reporting labels. No unsupported labels were added.
+
+The original same-scheme check and HTTP-only local allowlist excluded real TLS services when the directory itself used HTTP. ClientSettings and StartupTrace now allow only the explicit local match pin and the exact HTTPS map together. Setup and Launcher recognize the profile. Launcher retargeting refuses to replace the exact local HTTPS pin with plain HTTP. The server must serve that directory before the callback. No response bytes, callback order or native policy are altered.
+
+Final diff review covered changed routing, optional event registration and removal, build and deployment settings, embedded source lists and tests. The debug listener can only report frames Unity supplies. It does not record messages, parameter values or file paths. Static discovery requires synchronized host mappings, trusted certificates and a restricted LAN. Prefer full HTTPS outside the experiment.
