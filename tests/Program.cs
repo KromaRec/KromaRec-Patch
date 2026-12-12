@@ -15,6 +15,21 @@ UnityAnalytics.enabled = true;
 RecNetPlugin.Patches.UnityTelemetryPatch.Apply();
 Check(!UnityAnalytics.enabled, "unavailable performance reporting isolated");
 Reporting.Unavailable = false;
+UnityAnalytics.enabled = true;
+RecNetPlugin.Patches.UnityTelemetryPatch.RetryOnce();
+Check(UnityAnalytics.enabled, "accepted preferences do not schedule retries");
+UnityAnalytics.enabled = false;
+
+Reporting.enabled = true;
+Reporting.Decline = true;
+RecNetPlugin.Patches.UnityTelemetryPatch.Apply();
+Reporting.Decline = false;
+RecNetPlugin.Patches.UnityTelemetryPatch.RetryOnce();
+Check(!Reporting.enabled, "declined preference retried after startup");
+Reporting.enabled = true;
+RecNetPlugin.Patches.UnityTelemetryPatch.RetryOnce();
+Check(Reporting.enabled, "retry only once");
+Reporting.enabled = false;
 
 const string App = "7a6eafd9-8a49-47bd-98da-c743525a3e72";
 const long Now = 1700000000;

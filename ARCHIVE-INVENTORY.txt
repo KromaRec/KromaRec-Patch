@@ -88,8 +88,10 @@ tests/compare_performance.py
 tests/installer_stage.py
 tests/platform_boundaries.py
 tests/preflight104.py
+tests/schannel_cli.py
 tools/LICENSE-KromaRec-backend
 tools/encrypted_luxon_probe.py
 tools/https_preflight.py
 verification-0.5.2.md
 verification-0.5.3.md
+verification-0.5.4.md

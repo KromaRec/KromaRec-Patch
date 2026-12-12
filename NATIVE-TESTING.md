@@ -1,4 +1,4 @@
-# 0.5.3 acceptance on Windows x64
+# 0.5.4 acceptance on Windows x64
 
 ## Standalone management
 
@@ -9,12 +9,12 @@
 
 ## Platform-dependent game acceptance
 
-1. Run the local compatibility checks, record the loader version and build using BUILDING.md. Confirm the protected game starts through its supported platform flow. Check for the 0.5.3 hook installation line.
+1. Run the local compatibility checks, record the loader version and build using BUILDING.md. Confirm the protected game starts through its supported platform flow. Check for the 0.5.4 hook installation line.
 2. Enable General.Debug, run both trust checks, then confirm the native discovery callback accepts the directory. Compare the first failing stage if the checks disagree.
 3. Log in with a disposable local account, verify the profile and load the dorm. Confirm connection-info succeeds and Luxon admits the same account through NameServer, Master and Game.
 4. Check the SDK’s actual ServerAddress at the initial auth boundary (particularly with DNS names). Verify the AppSettings factory and marker-based auth-object readback against the real generated wrappers. If a binding differs, record only type names, signatures and marker readback. Keep tokens and account data out of logs.
 5. Join two authorized clients to the same instance. Exercise events, leave/rejoin, logout and account switch. Check the previous ticket is rejected after revocation. Measure native CPU/RAM and record telemetry settings readback.
-6. Build and install the signed-off DLL using the 0.5.3 installer, then rerun setup to verify an existing config survives repair.
+6. Build and install the signed-off DLL using the 0.5.4 installer, then rerun setup to verify an existing config survives repair.
 
 The managed fixtures in tests represent API shapes for deterministic regression tests. They cannot establish IL2CPP marshaling, Harmony detours, native TLS, platform startup, VR or rendered gameplay.
 

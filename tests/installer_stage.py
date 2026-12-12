@@ -17,7 +17,7 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 iss = (root / "KromaRecClient/KromaRecSetup.iss").read_text()
-assert re.search(r"^AppVersion=0\.5\.3$", iss, re.M)
+assert re.search(r"^AppVersion=0\.5\.4$", iss, re.M)
 assert r'Source: "stage\installed.sha256"; DestDir: "{app}\KromaRec-backups"' in iss
 assert "BeforeInstall: BackupPatch; AfterInstall: VerifyInstalledPatch" in iss
 assert "AfterInstall: VerifyReceipt" in iss and "previous.sha256" in iss
@@ -52,7 +52,7 @@ with tempfile.TemporaryDirectory() as temp:
     shutil.copy(root / "global.json", project)
     (project / "fixture.csproj").write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>'
         '<TargetFramework>net6.0</TargetFramework><AssemblyName>KromaRec.Patch</AssemblyName>'
-        '<Version>0.5.3</Version></PropertyGroup></Project>')
+        '<Version>0.5.4</Version></PropertyGroup></Project>')
     (project / "Marker.cs").write_text("internal class InstallerTestFixture {}")
     subprocess.run(["dotnet", "build", "-c", "Release"], cwd=project, check=True)
     dll = project / "bin/Release/net6.0/KromaRec.Patch.dll"
@@ -138,7 +138,7 @@ with tempfile.TemporaryDirectory() as temp:
         assert (client / "stage" / name).read_bytes() == (root / "scripts" / name).read_bytes()
     stage(loader)
     out = client / "stage"
-    assert (out / "installed.sha256").read_text().strip() == "0.5.3 " + sha(dll.read_bytes())
+    assert (out / "installed.sha256").read_text().strip() == "0.5.4 " + sha(dll.read_bytes())
     marker = out / "previous-stage"
     marker.write_text("preserved")
     run(client / "scripts/Build-Installer.ps1", "-PatchDll", dll, "-DepotManifest", manifest,

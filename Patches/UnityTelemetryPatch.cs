@@ -6,7 +6,17 @@ namespace RecNetPlugin.Patches;
 
 internal static class UnityTelemetryPatch
 {
-    internal static void Apply()
+    private static int retryThread;
+
+    internal static void Reset() => System.Threading.Interlocked.Exchange(ref retryThread, 0);
+
+    internal static void RetryOnce()
+    {
+        if (System.Threading.Interlocked.CompareExchange(ref retryThread, 0, Environment.CurrentManagedThreadId) == Environment.CurrentManagedThreadId)
+            Apply(false);
+    }
+
+    internal static void Apply(bool allowRetry = true)
     {
         // Resolve each optional API inside its own call boundary.
         // Request tracking limits before shutting down Unity collection.
@@ -18,7 +28,10 @@ internal static class UnityTelemetryPatch
         {
             if (PerformanceReporting.enabled || UnityAnalytics.enabled ||
                 UnityAnalytics.deviceStatsEnabled || !UnityAnalytics.limitUserTracking)
-                Plugin.Log.LogWarning("Unity declined one or more telemetry preferences.");
+            {
+                if (allowRetry) System.Threading.Interlocked.Exchange(ref retryThread, Environment.CurrentManagedThreadId);
+                else Plugin.Log.LogWarning("Unity declined one or more telemetry preferences after startup.");
+            }
         });
     }
 

@@ -16,6 +16,7 @@ public class PhotonPatches
     [HarmonyPostfix]
     private static void Postfix(ref AppSettings __result)
     {
+        UnityTelemetryPatch.RetryOnce();
         if (__result != null)
         {
             var settings = Plugin.Settings;

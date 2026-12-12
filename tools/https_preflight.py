@@ -39,9 +39,11 @@ def https_origin(value):
     return "https://" + host + (f":{parsed.port}" if parsed.port not in (None, 443) else "")
 
 
-def verify(nameserver, match=None, ca=None, tls12=False):
+def verify(nameserver, match=None, ca=None, tls12=False, all_services=False):
     try:
-        context = ssl.create_default_context(cafile=ca)
+        context = ssl.create_default_context()
+        if ca:
+            context.load_verify_locations(cafile=ca)
     except OSError:
         raise ValueError("TLS trust configuration: cannot load CA file") from None
     if tls12:
@@ -101,7 +103,8 @@ def verify(nameserver, match=None, ca=None, tls12=False):
     if match is not None and origins["Matchmaking"] != https_origin(match):
         raise ValueError("discovery: Matchmaking differs from configured MatchUrl")
     # Verify the credential destinations before login without sending credentials.
-    for service in ("Auth", "Accounts", "Matchmaking"):
+    services = labels if all_services else ("Auth", "Accounts", "Matchmaking")
+    for service in services:
         target = urlsplit(origins[service])
         try:
             with socket.create_connection((target.hostname, target.port or 443), timeout=10) as raw:
@@ -150,8 +153,9 @@ if __name__ == "__main__":
     parser.add_argument("--match-url", help="Optional expected HTTPS Matchmaking origin")
     parser.add_argument("--ca", help="optional trusted CA PEM used for the preflight")
     parser.add_argument("--tls12", action="store_true", help="test TLS 1.2 with normal trust and hostname checks")
+    parser.add_argument("--all-services", action="store_true", help="check TLS for all required service origins advertised by the trusted directory")
     args = parser.parse_args()
     try:
-        verify(args.nameserver, args.match_url, args.ca, args.tls12)
+        verify(args.nameserver, args.match_url, args.ca, args.tls12, args.all_services)
     except ValueError as exc:
         parser.exit(1, f"FAIL | {exc}\n")

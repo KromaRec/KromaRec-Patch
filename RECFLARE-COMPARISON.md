@@ -1,3 +1,11 @@
+# 0.5.4 trust comparison
+
+The upstream README explicitly documents skipping server certificate validation. Its SendRequest patch replaces the ns.rec.net host and its Photon postfix configures the SDK. KromaRec uses the same public request entry, preserves the configured HTTPS port and observes the internal callback once for directory and ticket state. It retains BestHTTP certificate checks and application protections. Upstream success therefore cannot establish trust for KromaRec.
+
+The KromaRec 0.10.6 example Caddyfile uses tls internal for rec.test. The actual deployment chain and the game's trust policy are unknown. A Windows trust success can coexist with a rejection by the game. The generic TLS alert cannot distinguish a private root, a missing intermediate, a hostname mismatch or application-specific trust rules.
+
+References: https://github.com/recflare/patch/blob/main/README.md and https://github.com/recflare/patch/blob/main/Patches/SendRequestPatch.cs
+
 # 0.5.3
 
 Reviewed recflare/patch Patches/SendRequestPatch.cs and PhotonPatches.cs and recflare/server README. Like the public RecFlare hook, DiscoveryPatch now routes the exact official discovery host early. It uses the configured HTTPS authority including the port. The shared implementation remains the single callback observer and handles direct internal requests. KromaRec retains its own session generation and encrypted ticket exchange. No credential bodies are logged. The following comparison describes the earlier baseline.

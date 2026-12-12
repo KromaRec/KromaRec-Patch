@@ -21,8 +21,20 @@ with tempfile.TemporaryDirectory() as tmp:
     cert = Path(tmp) / "cert.pem"
     key = Path(tmp) / "key.pem"
     subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
-                    "-subj", "/CN=*.rec.test", "-addext", "subjectAltName=DNS:*.rec.test",
+                    "-subj", "/CN=KromaRec test CA", "-addext", "basicConstraints=critical,CA:TRUE",
                     "-keyout", key, "-out", cert], check=True, stderr=subprocess.DEVNULL)
+    # Issue a distinct leaf so the positive path exercises an actual private CA.
+    root = cert
+    cert = Path(tmp) / "leaf.pem"
+    leaf_key = Path(tmp) / "leaf.key"
+    csr = Path(tmp) / "leaf.csr"
+    extensions = Path(tmp) / "leaf.ext"
+    extensions.write_text("basicConstraints=CA:FALSE\nsubjectAltName=DNS:*.rec.test\nextendedKeyUsage=serverAuth\n")
+    subprocess.run(["openssl", "req", "-new", "-newkey", "rsa:2048", "-nodes", "-subj",
+                    "/CN=Test leaf", "-keyout", leaf_key, "-out", csr], check=True, stderr=subprocess.DEVNULL)
+    subprocess.run(["openssl", "x509", "-req", "-in", csr, "-CA", root, "-CAkey", key,
+                    "-CAcreateserial", "-out", cert, "-days", "1", "-extfile", extensions], check=True)
+    key = leaf_key
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -79,7 +91,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     else:
                         raise AssertionError("untrusted certificate accepted")
                     try:
-                        verify("https://wrong.test", ca=str(cert))
+                        verify("https://wrong.test", ca=str(root))
                     except ValueError as exc:
                         assert "TLS hostname mismatch" in str(exc)
                     else:
@@ -89,15 +101,15 @@ with tempfile.TemporaryDirectory() as tmp:
                                          ("denied.rec.test", "authentication required (HTTP 401)"),
                                          ("error.rec.test", "HTTP error (HTTP 503)")]:
                         try:
-                            verify("https://" + host, ca=str(cert))
+                            verify("https://" + host, ca=str(root))
                         except ValueError as exc:
                             assert reason in str(exc) and "secret-marker" not in str(exc), str(exc)
                         else:
                             raise AssertionError("failure was accepted")
-                    verify("https://ns.rec.test", ca=str(cert))
-                    verify("https://ns.rec.test", "https://match.rec.test", str(cert), tls12=True)
+                    verify("https://ns.rec.test", ca=str(root))
+                    verify("https://ns.rec.test", "https://match.rec.test", str(root), tls12=True, all_services=True)
                     try:
-                        verify("https://ns.rec.test", "https://match.rec.test:8443", str(cert))
+                        verify("https://ns.rec.test", "https://match.rec.test:8443", str(root))
                     except ValueError as exc:
                         assert "Matchmaking differs" in str(exc)
                     else:

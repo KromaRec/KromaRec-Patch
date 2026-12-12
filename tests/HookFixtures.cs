@@ -87,6 +87,7 @@ namespace Analytics { internal class NamespaceCollision {} }
 namespace UnityEngine.Analytics {
     internal static class PerformanceReporting
     {
+        internal static bool Decline { get; set; }
         internal static bool Unavailable { get; set; }
         private static bool state;
         public static bool enabled
@@ -95,7 +96,7 @@ namespace UnityEngine.Analytics {
             set
             {
                 if (Unavailable) throw new MissingMethodException();
-                state = value;
+                if (!Decline) state = value;
             }
         }
     }

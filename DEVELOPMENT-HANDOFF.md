@@ -1,3 +1,9 @@
+# 0.5.4 handoff
+
+The developer confirmed native 0.5.3 hooks and a GET targeting ns.rec.test:443. LegacyTlsAuthentication.NotifyServerCertificate still reported user_canceled(90) before summer. Routing is confirmed. Certificate acceptance remains open. See README for the differential test. Check a fresh process with Debug enabled and correlate its time with Caddy. Never infer successful gameplay from a managed or wire test.
+
+Keep the quoted "-t:Rebuild", sibling-first and nested client path resolution, optional -ClientPath, both config tests and optional manifest. Keep the requested LAN Photon default configurable. The 0.5.2 digest below belongs only to that earlier build.
+
 # 0.5.3 connection handoff
 
 The developer confirmed native 0.5.2 loading. Its BestHTTP LegacyTlsAuthentication.NotifyServerCertificate raised user_canceled(90) before RecNet reported summer. This identifies the certificate processing stage. The log does not identify a particular trust anchor or establish that a new routing hook will solve it. Preserve both build fixes below and the 0.5.2 evidence as historical results.

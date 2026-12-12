@@ -14,7 +14,7 @@ internal static class DiscoveryPatch
     internal static void Prefix(HTTPRequest __0)
     {
         var address = __0?.Uri;
-        if (address == null || !string.Equals(address.Host, "ns.rec.net", StringComparison.OrdinalIgnoreCase))
+        if (address == null || !address.IsAbsoluteUri || !string.Equals(address.Host, "ns.rec.net", StringComparison.OrdinalIgnoreCase))
             return;
         if (Uri.TryCreate(address.AbsoluteUri, UriKind.Absolute, out var uri))
             Route(__0, uri, Plugin.Settings);

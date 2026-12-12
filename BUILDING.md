@@ -6,7 +6,7 @@ Extract the complete archive to a source folder outside the game. Use x64 PowerS
 .\build.ps1 -GamePath "C:\Games\KromaRec-20230414"
 ~~~
 
-The script reads the local game and runs the managed regression, binding, configuration and loader API checks before a Release rebuild. Success prints the absolute path and SHA-256 of bin/Release/net6.0/KromaRec.Patch.dll, assembly version 0.5.3.0. On failure, ignore any older DLL. Build outputs are written to the source tree. Game acquisition and installation are separate operations.
+The script reads the local game and runs the managed regression, binding, configuration and loader API checks before a Release rebuild. Success prints the absolute path and SHA-256 of bin/Release/net6.0/KromaRec.Patch.dll, assembly version 0.5.4.0. On failure, ignore any older DLL. Build outputs are written to the source tree. Game acquisition and installation are separate operations.
 
 ## Local validation
 
