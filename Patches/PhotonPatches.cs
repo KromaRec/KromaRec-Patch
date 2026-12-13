@@ -10,22 +10,28 @@ namespace RecNetPlugin.Patches;
 // Obfuscated names shift every game build. Re-resolve by signature: the target is the only
 // instance, 0-param method returning Photon.Realtime.AppSettings in Assembly-CSharp.
 // 20230414 build: HPEENKELKDJ.MGKINLFMJLB (was LEALBOODIEE.GBNKOFMAJPA, was GPFPFDBGCEK.AMOHMPKKGHL).
-[HarmonyPatch(typeof(HPEENKELKDJ), "MGKINLFMJLB", new System.Type[0])]
+[HarmonyPatch(typeof(HPEENKELKDJ), "MGKINLFMJLB")]
 public class PhotonPatches
 {
     [HarmonyPostfix]
     private static void Postfix(ref AppSettings __result)
     {
-        UnityTelemetryPatch.RetryOnce();
         if (__result != null)
         {
-            var settings = Plugin.Settings;
-            __result.AppIdRealtime = settings.AppId;
-            __result.FixedRegion = settings.Region;
+            __result.AppIdRealtime = Plugin.AppIdRT.Value;
+            __result.AppIdVoice = Plugin.AppIdVoice.Value;
+            __result.AppIdChat = Plugin.AppIdChat.Value;
+            __result.FixedRegion = Plugin.Region.Value;
             __result.UseNameServer = true;
             __result.Protocol = ConnectionProtocol.Udp;
-            __result.Server = settings.NameServer;
-            __result.Port = settings.NamePort;
+
+            if (Plugin.EnableAdvancedSettings.Value)
+            {
+                __result.Server = Plugin.PhotonHostname.Value;
+                __result.Port = Plugin.PhotonPort.Value == 0
+                    ? (ushort)5058
+                    : checked((ushort)Plugin.PhotonPort.Value);
+            }
         }
     }
 }
