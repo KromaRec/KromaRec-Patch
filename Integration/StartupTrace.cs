@@ -43,6 +43,14 @@ internal sealed record StartupTrace(Uri Auth, Uri Match, Uri Api)
         outcome = "invalid service map";
         if (string.IsNullOrEmpty(body) || body.Length > MaxBytes)
             return null;
+        return ReadBytes(System.Text.Encoding.UTF8.GetBytes(body), settings, out outcome);
+    }
+
+    internal static StartupTrace ReadBytes(ReadOnlyMemory<byte> body, ClientSettings settings, out string outcome)
+    {
+        outcome = "invalid service map";
+        if (body.IsEmpty || body.Length > MaxBytes) return null;
+        if (body.Span.StartsWith(System.Text.Encoding.UTF8.Preamble)) body = body[3..];
         try
         {
             using var json = JsonDocument.Parse(body);

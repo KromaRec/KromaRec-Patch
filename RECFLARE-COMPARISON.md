@@ -1,3 +1,16 @@
+# 0.5.9 · implementation comparison
+
+Checked [SendRequestPatch.cs](https://github.com/recflare/patch/blob/main/Patches/SendRequestPatch.cs), [endpoints.ts](https://github.com/recflare/server/blob/main/apps/ns/src/endpoints.ts) and [ns.app.ts](https://github.com/recflare/server/blob/main/apps/ns/src/ns.app.ts). The patch MIT notice is retained in LICENSE-RecFlare. No new upstream code copied.
+
+| Stage | RecFlare | KromaRec |
+|---|---|---|
+| Discovery | GET / returns buildEndpoints JSON with HTTPS host strings and optional subdomain overrides. | 0.10.8 src/main.rs builds the same kind of map, with a suffix for nonstandard ports. The 33 matching keys include API. Three reporting labels are omitted. |
+| Request | Public BestHTTP SendRequest takes a constructed request. UriBuilder swaps the discovery host. | Public prefix routes discovery to the configured scheme, host and port. Shared SendRequestImpl also observes session and ticket callbacks. Neither runs inside the failing constructor. |
+| Callback | Debug wrapping reads response text and forwards the response. | Directory validation is mandatory in the local flow. Successful bytes are validated before the game delegate. Ticket state commits under a lock. Delegates run outside it on the delivering thread. No worker or Unity thread dispatch was added. |
+| Initialization | Native construction, service dictionary population and coroutine scheduling are outside those sources. | Same limitation. The patch validates a map and stores API, Auth and Match origins. It does not initialize the private game dictionary. |
+
+The upstream HTTPS representation motivates the controlled trial. Its host replacement alone cannot fix a constructor that has not submitted a request. TLS trust overrides and payload logging are excluded.
+
 # 0.5.7 · Discovery
 
 [RecFlare SendRequest](https://github.com/recflare/patch/blob/68f42eb6614e4fa788603bc0dd8124527c382e30/Patches/SendRequestPatch.cs) receives an existing request. The [server map](https://github.com/recflare/server/blob/d130f08ecd98c2bf0209e296392bc012aa17246d/apps/ns/src/endpoints.ts) generates HTTPS origins and [GET /](https://github.com/recflare/server/blob/d130f08ecd98c2bf0209e296392bc012aa17246d/apps/ns/src/ns.app.ts) returns that map. KromaRec 0.10.8 src/main.rs omits BugReporting, DataCollection and GameLogs. Both include API. KromaRec local-http advertises HTTP with explicit port 8080. The optional split directory uses the 33 real KromaRec HTTPS origins, with no fabricated collectors or transport downgrade.

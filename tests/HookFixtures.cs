@@ -19,6 +19,10 @@ namespace BestHTTP {
     internal class HTTPResponse
     {
         public int StatusCode { get; set; }
+#if LOADER_API_CHECK
+        public Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<byte> Data { get; set; }
+        public string DataAsText { get; set; }
+#else
         public byte[] Data { get; set; }
         public int Decodes { get; private set; }
         public string DataAsText
@@ -26,6 +30,7 @@ namespace BestHTTP {
             get { Decodes++; return System.Text.Encoding.UTF8.GetString(Data); }
             set { Data = System.Text.Encoding.UTF8.GetBytes(value); }
         }
+#endif
     }
 #if LOADER_API_CHECK
     internal class OnRequestFinishedDelegate : Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase

@@ -1,3 +1,7 @@
+# 0.5.9 · experimental candidate
+
+Do not repeat the successful standalone URI probe or treat a request rewrite as a pre-constructor fix. The 0.5.8 Windows log shows three CDMLNBEJKKH..ctor failures and zero startup sends. A real Windows A/B result and obj/RecNet-signatures.txt are missing. Follow NATIVE-TESTING.md. Keep the KromaRec API, Luxon admission, EU defaults, both config paths and manifest-free build. Do not mark this candidate accepted until the three requests arrive from the game and startup passes notebook.
+
 # 0.5.8 · 2026-12-12
 
 The supplied 0.5.7 Windows log confirms successful HTTP discovery and three failures with the same first constructor frame, CDMLNBEJKKH..ctor. See AUDIT.md. No genuine Interop was available here. Preserve obj/RecNet-signatures.txt from a genuine build for comparison with the actual exception stack. Never publish proprietary assemblies, credentials or raw logs.

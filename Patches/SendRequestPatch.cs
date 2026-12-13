@@ -197,6 +197,9 @@ internal static class SendRequestPatch
                     else if (!Plugin.Tickets.IsPending(attempt)) return;
                     if (resp?.StatusCode != 200)
                     {
+                        // Preserve real HTTP failures for RecNet's error handler.
+                        // Invalid successful maps and redirects remain quarantined.
+                        if (discovery && resp?.StatusCode is >= 400 and <= 599) forwardBody = true;
                         if (discovery && (resp?.StatusCode ?? 0) <= 0)
                             Plugin.Log.LogWarning(settings.LocalHttp
                                 ? "Local HTTP discovery failed. Check hosts mappings, TCP 8080 and the allowed test client."
@@ -212,7 +215,8 @@ internal static class SendRequestPatch
                     }
                     if (discovery)
                     {
-                        var parsed = StartupTrace.Read(resp.DataAsText, settings, out var outcome);
+                        // Inspect bounded UTF-8 bytes without priming the game's DataAsText cache.
+                        var parsed = StartupTrace.ReadBytes((byte[])data, settings, out var outcome);
                         lock (Gate)
                         {
                             if (epoch != attempt) return;
@@ -237,7 +241,6 @@ internal static class SendRequestPatch
                         else if (Plugin.Debug.Value)
                         {
                             Plugin.Log.LogInfo($"RecNet discovery: {outcome}. API {parsed.Api.Scheme} port {parsed.Api.Port}.");
-                            CheckNativeUris(parsed);
                         }
                     }
                     else if (!Plugin.Tickets.Complete(attempt, resp.DataAsText, settings,
@@ -250,30 +253,6 @@ internal static class SendRequestPatch
                 }
                 finally { original?.Invoke(req, forwardBody ? resp : null); }
             }));
-    }
-
-    // Check the actual IL2CPP URI constructor before forwarding discovery.
-    // This diagnostic never sends requests or changes the accepted response.
-    private static void CheckNativeUris(StartupTrace map)
-    {
-        foreach (var path in new[] { "api/gamesight/event", "api/gameconfigs/v1/all", "api/config/v1/amplitude" })
-        {
-            try
-            {
-                var expected = map.StartupEndpoint(path, path == "api/gamesight/event");
-                var native = new Il2CppSystem.Uri(expected.AbsoluteUri);
-                if (native.IsAbsoluteUri && Uri.TryCreate(native.AbsoluteUri, UriKind.Absolute, out var actual)
-                    && actual == expected) continue;
-                Plugin.Log.LogWarning($"IL2CPP URI mismatch for {path}.");
-                return;
-            }
-            catch (Exception error)
-            {
-                Plugin.Log.LogWarning($"IL2CPP URI rejected for {path} ({error.GetType().Name}).");
-                return;
-            }
-        }
-        Plugin.Log.LogInfo("IL2CPP constructed all three API URIs before RecNet callback.");
     }
 
     private static void TraceFailure(HTTPResponse response)

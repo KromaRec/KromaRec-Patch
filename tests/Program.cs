@@ -33,6 +33,11 @@ Reporting.enabled = false;
 
 const string App = "7a6eafd9-8a49-47bd-98da-c743525a3e72";
 const long Now = 1700000000;
+if (args.Length == 1 && args[0] == "--same-port-stdin")
+{
+    SamePortCheck.Run(App);
+    return;
+}
 if (args.Length == 2 && args[0] == "--disposable-loopback-port")
 {
     await Backend103Check.Run(int.Parse(args[1]));
@@ -262,15 +267,34 @@ foreach (var path in new[] { getPath, "api/config/v1/amplitude", "api/gamesight/
     Check(req.Uri.AbsoluteUri == "http://api.rec.test:8080/" + path + "?a=%2B&b=x%2Fy" &&
           req.MaxRedirects == 0, "compose API URI once and preserve scheme, port and escapes");
 }
-// Simulated constructor policy only. The optional probe must not drop valid discovery.
-bool forwarded = false;
+// The game's callback must receive the original object before any text access.
+var raw = new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = localMap };
+int thread = Environment.CurrentManagedThreadId;
+int handoffs = 0;
 var probe = new BestHTTP.HTTPRequest { Uri = new Il2CppSystem.Uri("https://ns.rec.net/"),
-    Callback = (_, response) => forwarded = response != null };
+    Callback = (_, response) => {
+        Check(ReferenceEquals(response, raw) && response.Decodes == 0 &&
+              thread == Environment.CurrentManagedThreadId, "same-thread untouched response");
+        Check(response.DataAsText == localMap, "original directory bytes");
+        ++handoffs;
+    } };
 prefix.Invoke(null, new object[] { probe });
-Il2CppSystem.Uri.RejectApiHttp = true;
-try { probe.Callback(probe, new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = localMap }); }
-finally { Il2CppSystem.Uri.RejectApiHttp = false; }
-Check(forwarded, "failed URI diagnostic preserves valid response");
+probe.Callback(probe, raw);
+probe.Callback(probe, raw);
+Check(handoffs == 1, "single original directory callback");
+foreach (int code in new[] { 302, 401, 403, 503 })
+{
+    var failure = new BestHTTP.HTTPResponse { StatusCode = code, DataAsText = "error" };
+    int called = 0;
+    var requestError = new BestHTTP.HTTPRequest { Uri = new Il2CppSystem.Uri("https://ns.rec.net/"),
+        Callback = (_, r) => { Check(code == 302 ? r == null : ReferenceEquals(r, failure), "HTTP error identity"); called++; } };
+    prefix.Invoke(null, new object[] { requestError });
+    requestError.Callback(requestError, failure);
+    Check(called == 1 && failure.Decodes == 0, "HTTP error preserved without body inspection");
+}
+Check(StartupTrace.ReadBytes(Encoding.UTF8.GetBytes("\uFEFF" + localMap), localSettings, out _) != null &&
+      StartupTrace.ReadBytes(new byte[StartupTrace.MaxBytes + 1], localSettings, out _) == null,
+      "BOM and byte limit");
 Plugin.Debug.Value = false;
 var localTrace = StartupTrace.Read(localMap, localSettings, out _);
 foreach (var bad in new[] { "https://evil.test/", "//evil.test/", "../" + getPath, "http:/" + getPath,

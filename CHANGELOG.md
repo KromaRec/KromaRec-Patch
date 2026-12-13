@@ -1,3 +1,9 @@
+# 0.5.9 · experimental · 2026-12-13
+
+- Preserve real 4xx/5xx discovery responses for the game. Validate the successful directory directly from bounded UTF-8 bytes before handing off the untouched response. Remove the three pre-callback URI probes.
+- Add a same-port HTTPS profile for external termination and a managed adapter test against live 0.10.8 through TLS on 8080. Update loader fixtures, Setup and Launcher version checks.
+- Native notebook remains unresolved. No changes to the backend or native constructors.
+
 # 0.5.8 · 2026-12-12
 
 - Align empty MatchUrl with the launcher for isolated HTTP discovery. Accept a complete allowlisted HTTP or HTTPS directory before the game callback. Reject mixed maps and mid-session downgrades.

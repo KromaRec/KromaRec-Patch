@@ -56,11 +56,15 @@ Patches/UnityTelemetryPatch.cs
 Plugin.cs
 README.md
 RECFLARE-COMPARISON.md
+ROOT-CAUSE-ANALYSIS.md
 SHA256SUMS
 STANDALONE-COMPATIBILITY.md
 STEAM-DEPENDENCY-AUDIT.md
 build.ps1
+config/Caddyfile.https-8080
 config/Caddyfile.split.example
+config/https-8080.cfg
+config/https-8080.env.example
 config/https.cfg
 config/local-hosts.example
 config/local-http.cfg
@@ -105,6 +109,7 @@ tests/LoaderApi/LoaderApi.csproj
 tests/PhotonBindingFixtures.cs
 tests/Program.cs
 tests/ProtocolChecks.csproj
+tests/SamePortCheck.cs
 tests/backend104.py
 tests/compare_performance.py
 tests/installer_stage.py
@@ -121,3 +126,4 @@ verification-0.5.5.md
 verification-0.5.6.md
 verification-0.5.7.md
 verification-0.5.8.md
+verification-0.5.9.md

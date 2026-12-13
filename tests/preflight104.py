@@ -43,6 +43,10 @@ with tempfile.TemporaryDirectory() as tmp:
                KROMAREC_DB=str(Path(tmp) / "test.db"), KROMAREC_JWT_SECRET=secrets.token_hex(32))
     if subprocess.check_output([binary, "--version"], text=True).strip() == "KromaRec 0.10.8":
         env["KROMAREC_NETWORK_MODE"] = "https-proxy"
+    paired = sys.argv[2:] == ["--same-port"]
+    if paired:
+        assert env.get("KROMAREC_NETWORK_MODE") == "https-proxy"
+        env["KROMAREC_HTTPS_PORT"] = "8080"
     backend = subprocess.Popen([binary], cwd=binary.parent.parent, env=env, stderr=subprocess.PIPE)
     try:
         assert b"KromaRec listening" in backend.stderr.readline()
@@ -58,7 +62,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     return
                 upstream = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
                 try:
-                    upstream.request(self.command, self.path, headers={"Host": self.headers["Host"], "X-Forwarded-Proto": "https"})
+                    upstream.request(self.command, self.path, headers={"Host": self.headers["Host"].split(":")[0], "X-Forwarded-Proto": "https"})
                     res = upstream.getresponse()
                     self.send_response(res.status)
                     self.send_header("Content-Type", res.getheader("Content-Type", "application/octet-stream"))
@@ -73,7 +77,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
             do_POST = do_GET
 
-        with ThreadingHTTPServer(("127.0.0.1", 0), Proxy) as proxy:
+        with ThreadingHTTPServer(("127.0.0.1", 8080 if paired else 0), Proxy) as proxy:
             ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
             ctx.load_cert_chain(cert, key)
             proxy.socket = ctx.wrap_socket(proxy.socket, server_side=True)
@@ -90,6 +94,37 @@ with tempfile.TemporaryDirectory() as tmp:
                 return original(host, target, *args, **kwargs)
             try:
                 with patch.object(socket, "getaddrinfo", resolve):
+                    if paired:
+                        import json
+                        from urllib.parse import urlsplit
+                        context = ssl.create_default_context(cafile=str(root))
+                        def fetch(method, url):
+                            target = urlsplit(url)
+                            assert target.scheme == "https" and target.port == 8080
+                            assert target.hostname in ("ns.rec.test", "api.rec.test")
+                            connection = http.client.HTTPSConnection(target.hostname, target.port, context=context, timeout=5)
+                            try:
+                                connection.request(method, target.path)
+                                response = connection.getresponse()
+                                assert response.status == 200, response.status
+                                return response.read()
+                            finally:
+                                connection.close()
+                        directory = fetch("GET", "https://ns.rec.test:8080/")
+                        project = Path(__file__).resolve().parents[1]
+                        local = json.loads((project / "config/local-services.json").read_text())
+                        assert json.loads(directory) == {k: v.replace("http://", "https://") for k,v in local.items()}
+                        result = subprocess.run(["dotnet", "run", "--project", "tests/ProtocolChecks.csproj", "-c", "Release", "--", "--same-port-stdin"],
+                            cwd=project, input=directory, stdout=subprocess.PIPE, check=True, timeout=90)
+                        routes = [line.split()[1:] for line in result.stdout.decode().splitlines() if line.startswith("ROUTE ")]
+                        assert [m for m,u in routes] == ["POST", "GET", "GET"]
+                        for method, url in routes:
+                            body = fetch(method, url)
+                            if method == "GET": assert json.loads(body) is not None
+                            else: assert not body
+                            print("PASS |", method, url, 200)
+                        print("PASS | 33 matched origins, real TLS on loopback 8080, managed BestHTTP adapter")
+                        sys.exit(0)
                     try:
                         verify("https://ns.rec.test", "https://match.rec.test")
                     except ValueError as exc:

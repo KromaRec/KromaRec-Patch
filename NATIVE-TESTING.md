@@ -1,11 +1,19 @@
-# Windows x64 acceptance · 0.5.8
+# Windows x64 acceptance · 0.5.9
 
 1. Close the game. Follow BUILDING.md with the authorized 20230414 installation, Unity 2020.3.33f1 and genuine generated Interop. Keep the DLL SHA-256 and obj/RecNet-signatures.txt locally. Check both constructor families and the factory. A missing declaration is inconclusive.
-2. Install a single 0.5.8 DLL and preserve the previous config outside the game. Use a disposable database, test identity and isolated hosts. Enable backend KROMAREC_TRACE_STARTUP temporarily. Leave Debug true for this comparison.
-3. Run direct HTTP once with the supplied development config. Record only the scheme, port, first method names and status codes. Confirm discovery and distinguish the Uri probe from actual BestHTTP startup submissions.
-4. Close the game. Follow the split deployment in README.md, retaining the same blank MatchUrl. Verify the served GET / is the exact 33-entry HTTPS map and TLS trust is valid. Restart and expect API https port 443. Alternatively use config/https.cfg and the operator's trusted HTTPS discovery address. Never accept invalid certificates.
-5. Check POST /api/gamesight/event, GET /api/gameconfigs/v1/all and GET /api/config/v1/amplitude for HTTP 200 on the server. Require progress past notebook. If both transports fail, compare the earliest null frame and the constructor overloads. If only HTTPS works, retain it and pin the match origin. The tests differ in both scheme and port, so this alone cannot prove an HTTP ban.
-6. Only after successful startup test login, refresh, account switch, encrypted admission and two authorized clients. Disable tracing. To roll back, restore the previous DLL and configuration together.
+2. Install a single 0.5.9 DLL and preserve the previous config outside the game. Use a disposable database, test identity and isolated hosts. Enable backend KROMAREC_TRACE_STARTUP temporarily. Leave Debug true for this comparison.
+3. Control run. Use config/local-http.cfg. Server 192.168.1.219:8080 must be in local-http mode with the permitted client 192.168.1.206. Use the 34 Windows hosts entries from config/local-hosts.example, including ns. Record discovery, the first exception frames and backend method, path and status only. The previous synthetic URI probe was removed.
+4. Close the game and stop the HTTP server. Save both configurations. On the same server, apply config/https-8080.env.example to the isolated environment and unset KROMAREC_HTTP_CLIENT. Start the same 0.10.8 binary in https-proxy mode on 127.0.0.1:8080. Keep credentials and the Photon gate private. Only the TLS proxy may listen on 192.168.1.219:8080. Restrict its firewall to 192.168.1.206. Example commands on the server from the extracted patch directory
+
+       caddy validate --config config/Caddyfile.https-8080 --adapter caddyfile
+       caddy run --config config/Caddyfile.https-8080 --adapter caddyfile
+
+5. This example uses a private CA. Only use it when the client legitimately trusts the verified issuer. Otherwise use a publicly trusted endpoint per README.md. A trust failure leaves this comparison inconclusive. Never disable verification. With the game closed, verify the HTTPS map and all certificates first
+
+       py -3 tools/https_preflight.py https://ns.rec.test:8080 --match-url https://match.rec.test:8080 --all-services
+
+6. Stop all preflight traffic. Start a fresh trace window. Use config/https-8080.cfg for the active BepInEx config. For an identical explicit match pin in the HTTP control use http://match.rec.test:8080. Start through the supported platform. Expect API https port 8080. Require game-originated POST /api/gamesight/event, GET /api/gameconfigs/v1/all and GET /api/config/v1/amplitude with HTTP 200 on the server, valid responses and progress past notebook. A proxy probe alone never counts.
+7. Compare method names and statuses. If both transports fail before submission, obtain the local wrapper report and a supported debugger's first exception stack with the selected overload and only scheme, host, port, path and service label. Never record request bodies, tokens, argument dumps or credentials. If HTTPS works, keep verified HTTPS. Disable debug and server traces. Test login, refresh, rejoin and two authorized clients separately. To restore the control stop the proxy and backend, revert both configs and restart.
 
 ## Standalone management
 
@@ -16,12 +24,12 @@
 
 ## Platform-dependent game acceptance
 
-1. Run the local compatibility checks, record the loader version and build using BUILDING.md. Confirm the protected game starts through its supported platform flow. Check for the 0.5.8 hook installation line.
+1. Run the local compatibility checks, record the loader version and build using BUILDING.md. Confirm the protected game starts through its supported platform flow. Check for the 0.5.9 hook installation line.
 2. Enable General.Debug, run both trust checks, then confirm the native discovery callback accepts the directory. Compare the first failing stage if the checks disagree.
 3. Log in with a disposable local account, verify the profile and load the dorm. Confirm connection-info succeeds and Luxon admits the same account through NameServer, Master and Game.
 4. Check the SDK’s actual ServerAddress at the initial auth boundary (particularly with DNS names). Verify the AppSettings factory and marker-based auth-object readback against the real generated wrappers. If a binding differs, record only type names, signatures and marker readback. Keep tokens and account data out of logs.
 5. Join two authorized clients to the same instance. Exercise events, leave/rejoin, logout and account switch. Check the previous ticket is rejected after revocation. Measure native CPU/RAM and record telemetry settings readback.
-6. Build and install the signed-off DLL using the 0.5.8 installer, then rerun setup to verify an existing config survives repair.
+6. Build and install the signed-off DLL using the 0.5.9 installer, then rerun setup to verify an existing config survives repair.
 
 The managed fixtures in tests represent API shapes for deterministic regression tests. They cannot establish IL2CPP marshaling, Harmony detours, native TLS, platform startup, VR or rendered gameplay.
 
