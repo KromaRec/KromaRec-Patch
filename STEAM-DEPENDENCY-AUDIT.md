@@ -1,3 +1,5 @@
+> Historical evidence for earlier releases. For 0.6.0 see AUDIT.md and verification-0.6.0.md.
+
 # Steam dependency audit • 2026-12-10
 
 The audit covers Patch 0.5.1 and 0.5.2, the shipped KromaRecClient scripts and Inno project, Launcher 0.3.0 source and the supplied KromaRec 0.10.6 sources. The proprietary binary and generated game assemblies were unavailable. Prior Windows evidence in KromaRecClient/STEAM-STARTUP.md reports a Steam initialization failure. That message alone cannot identify the failing native call.

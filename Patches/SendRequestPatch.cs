@@ -6,43 +6,15 @@ using Il2CppInterop.Runtime;
 
 namespace RecNetPlugin.Patches;
 
-// RecFlare's public entry runs before BestHTTP prepares the connection.
-// Only the shared implementation wraps callbacks and advances session state.
-[HarmonyPatch(typeof(HTTPManager), "SendRequest", new[] { typeof(HTTPRequest) })]
-internal static class DiscoveryPatch
-{
-    internal static void Prefix(HTTPRequest __0)
-    {
-        var address = __0?.Uri;
-        if (address == null) return;
-        if (!address.IsAbsoluteUri)
-        {
-            SendRequestPatch.ResolveRelative(__0);
-            return;
-        }
-        if (!string.Equals(address.Host, "ns.rec.net", StringComparison.OrdinalIgnoreCase))
-            return;
-        if (Uri.TryCreate(address.AbsoluteUri, UriKind.Absolute, out var uri))
-            Route(__0, uri, Plugin.Settings);
-    }
-
-    internal static Uri Route(HTTPRequest request, Uri uri, ClientSettings settings)
-    {
-        var target = settings.RewriteDiscovery(uri);
-        if (target == null) return uri;
-        request.Uri = new Il2CppSystem.Uri(target);
-        request.MaxRedirects = 0;
-        return new Uri(target);
-    }
-}
-
+// The shared dispatch sees direct requests and those submitted via SendRequest.
+// Route and attach exactly one observer before BestHTTP dispatch.
 [HarmonyPatch(typeof(HTTPManager), "SendRequestImpl", new[] { typeof(HTTPRequest) })]
 internal static class SendRequestPatch
 {
     private static readonly object Gate = new();
     private static long epoch;
     private static int pendingSessionChanges;
-    private static StartupTrace directory;
+    private static ServiceDirectory directory;
     private static bool directoryAccepted;
     private static bool requireLocalTls;
 
@@ -62,47 +34,20 @@ internal static class SendRequestPatch
         }
     }
 
-    internal static void ResolveRelative(HTTPRequest request)
-    {
-        if (!Plugin.Settings.LocalHttp) return;
-        var method = request.MethodType;
-        if (method != HTTPMethods.Get && method != HTTPMethods.Post) return;
-        StartupTrace snapshot;
-        lock (Gate) snapshot = directoryAccepted ? directory : null;
-        var uri = snapshot?.StartupEndpoint(request.Uri.OriginalString, method == HTTPMethods.Post);
-        if (uri == null) return;
-        try { request.Uri = new Il2CppSystem.Uri(uri.AbsoluteUri); }
-        catch (Exception error)
-        {
-            Plugin.Log.LogWarning($"Cannot compose relative API request ({error.GetType().Name}).");
-            return;
-        }
-        request.MaxRedirects = 0;
-        if (Plugin.Debug.Value) Plugin.Log.LogInfo($"Resolved relative API request {uri.AbsolutePath}.");
-    }
-
     private static void Prefix(HTTPRequest __0)
     {
         long owner = Volatile.Read(ref lifetime);
         var address = __0?.Uri;
-        if (address == null) return;
-        if (!address.IsAbsoluteUri)
-        {
-            ResolveRelative(__0);
-            return;
-        }
+        if (address == null || !address.IsAbsoluteUri) return;
+        var method = __0.MethodType;
+        if (method != HTTPMethods.Get && method != HTTPMethods.Post) return;
         if (!Uri.TryCreate(address.AbsoluteUri, UriKind.Absolute, out var uri)) return;
         var settings = Plugin.Settings;
-        // Also handle requests submitted directly to SendRequestImpl.
-        uri = DiscoveryPatch.Route(__0, uri, settings);
-        var method = __0.MethodType;
-        if (Plugin.Debug.Value && method is HTTPMethods.Get or HTTPMethods.Post &&
-            uri.AbsolutePath is "/api/gameconfigs/v1/all" or "/api/config/v1/amplitude" or "/api/gamesight/event")
+        if (method == HTTPMethods.Get && settings.RewriteDiscovery(uri) is string target)
         {
-            StartupTrace current;
-            lock (Gate) current = directoryAccepted ? directory : null;
-            bool matched = current != null && ClientSettings.SameOrigin(uri, current.Api);
-            Plugin.Log.LogInfo($"BestHTTP startup {method} {uri.AbsolutePath} matches accepted API origin: {matched}.");
+            __0.Uri = new Il2CppSystem.Uri(target);
+            __0.MaxRedirects = 0;
+            uri = new Uri(target);
         }
         bool discovery = method == HTTPMethods.Get && uri.AbsolutePath == "/" &&
             ClientSettings.SameOrigin(uri, settings.Discovery);
@@ -171,8 +116,8 @@ internal static class SendRequestPatch
         catch (Exception error)
         {
             Plugin.Log.LogWarning($"Response observer unavailable ({error.GetType().Name}).");
-            if (discovery && settings.LocalHttp)
-                throw new InvalidOperationException("Cannot validate the local service directory.");
+            if (discovery)
+                throw new InvalidOperationException("Cannot validate the service directory.");
         }
     }
 
@@ -208,7 +153,7 @@ internal static class SendRequestPatch
                         return;
                     }
                     if (resp.Data is not { Length: > 0 } data ||
-                        data.Length > (discovery ? StartupTrace.MaxBytes : PhotonTicketCache.MaxBytes))
+                        data.Length > (discovery ? ServiceDirectory.MaxBytes : PhotonTicketCache.MaxBytes))
                     {
                         if (Plugin.Debug.Value) Plugin.Log.LogInfo("RecNet response empty or too large.");
                         return;
@@ -216,7 +161,7 @@ internal static class SendRequestPatch
                     if (discovery)
                     {
                         // Inspect bounded UTF-8 bytes without priming the game's DataAsText cache.
-                        var parsed = StartupTrace.ReadBytes((byte[])data, settings, out var outcome);
+                        var parsed = ServiceDirectory.ReadBytes((byte[])data, settings, out var outcome);
                         lock (Gate)
                         {
                             if (epoch != attempt) return;
@@ -251,7 +196,27 @@ internal static class SendRequestPatch
                 {
                     Plugin.Log.LogWarning($"RecNet response inspection failed ({e.GetType().Name}).");
                 }
-                finally { original?.Invoke(req, forwardBody ? resp : null); }
+                finally
+                {
+                    // RecNet may re-enter synchronously. An exception in its own callback
+                    // must not leave the directory or a nested ticket eligible for use.
+                    try { original?.Invoke(req, forwardBody ? resp : null); }
+                    catch
+                    {
+                        if (discovery)
+                        {
+                            lock (Gate)
+                            {
+                                if (epoch == attempt)
+                                {
+                                    directoryAccepted = false;
+                                    Plugin.Tickets.Invalidate();
+                                }
+                            }
+                        }
+                        throw;
+                    }
+                }
             }));
     }
 

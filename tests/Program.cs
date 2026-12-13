@@ -44,35 +44,29 @@ if (args.Length == 2 && args[0] == "--disposable-loopback-port")
     return;
 }
 var localSettings = ClientSettings.Parse("http://ns.rec.test:8080", "", "192.168.1.219", 5058, "eu", App);
-Check(StartupFrames.Names("at Foo.Bar (secret) in C:/secret.cs\nUnityEngine.Debug:LogException (x)\nhttps://unsafe.example/secret(x)") ==
-    "Foo.Bar > UnityEngine.Debug.LogException", "Unity frame names omit arguments and paths");
-Check(StartupFrames.Names(null) == "unavailable", "no invented frame");
-StartupFrames.Start(typeof(UnityLogFixture));
-StartupFrames.Start(typeof(UnityLogFixture));
-Check(UnityLogFixture.Listener?.GetInvocationList().Length == 1, "one Unity listener");
-UnityLogFixture.Listener("Invalid URI scheme", "at Example.Test (private-marker)", 0);
-StartupFrames.Stop();
-Check(UnityLogFixture.Listener == null, "remove Unity listener");
+ClientSettings.CheckUnique(new[] { "[Backend]", "# MatchUrl =", "MatchUrl =", "[Other]", "MatchUrl =" });
+Invalid(() => ClientSettings.CheckUnique(new[] { "[Backend]", "MatchUrl = https://match.rec.test:8080", "[Backend]", "matchUrl =" }));
 var localHosts = System.IO.File.ReadAllLines(System.IO.Path.Combine(AppContext.BaseDirectory, "config/local-hosts.example"));
-Check(StartupTrace.CheckHosts(localHosts), "complete isolated hosts");
-Check(!StartupTrace.CheckHosts(localHosts[1..]), "missing name server");
-Check(!StartupTrace.CheckHosts(new[] { "203.0.113.1 ns.rec.test" }), "public mapping");
+Check(ServiceDirectory.CheckHosts(localHosts), "complete isolated hosts");
+Check(!ServiceDirectory.CheckHosts(localHosts[1..]), "missing name server");
+Check(!ServiceDirectory.CheckHosts(new[] { "203.0.113.1 ns.rec.test" }), "public mapping");
 var localMap = System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "config/local-services.json"));
-Check(StartupTrace.Read(localMap, localSettings, out _) != null, "local service map");
-Check(StartupTrace.Read(localMap.Replace("auth.rec.test", "attacker.example"), localSettings, out _) == null,
+Check(ServiceDirectory.Read(localMap, localSettings, out _) != null, "local service map");
+Check(ServiceDirectory.Read(localMap.Replace("auth.rec.test", "attacker.example"), localSettings, out _) == null,
     "reject remote auth");
 Invalid(() => ClientSettings.Parse("http://ns.example.org:8080", "", "192.168.1.219", 5058, "eu", App));
 Invalid(() => ClientSettings.Parse("https://ns.rec.test", "http://match.rec.test:8080", "192.168.1.219", 5058, "eu", App));
 var splitSettings = ClientSettings.Parse("http://ns.rec.test:8080", "https://match.rec.test", "192.168.1.219", 5058, "eu", App);
+Check(ServiceDirectory.ReadBytes(new byte[] { 123,34,255,34,58,34,97,34,125 }, localSettings, out _) == null, "invalid UTF8");
 var splitMap = args.Length == 1 && args[0] == "--tls-directory-stdin" ?
     Console.ReadLine() : System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "config/local-tls-services.json"));
-var splitTrace = StartupTrace.Read(splitMap, splitSettings, out _);
+var splitTrace = ServiceDirectory.Read(splitMap, splitSettings, out _);
 Check(splitTrace?.Api.AbsoluteUri == "https://api.rec.test/" && splitTrace.Match == splitSettings.Match &&
       splitTrace.IsAccountChange(new Uri("https://auth.rec.test/connect/token")), "TLS service initialization");
-Check(StartupTrace.Read(localMap, splitSettings, out _) == null &&
-      StartupTrace.Read(splitMap, localSettings, out _)?.Api == splitTrace.Api &&
-      StartupTrace.Read(splitMap.Replace("https://api.rec.test", "http://api.rec.test:8080"), splitSettings, out _) == null &&
-      StartupTrace.Read(splitMap.Replace("https://api.rec.test", "https://api.invalid"), splitSettings, out _) == null,
+Check(ServiceDirectory.Read(localMap, splitSettings, out _) == null &&
+      ServiceDirectory.Read(splitMap, localSettings, out _)?.Api == splitTrace.Api &&
+      ServiceDirectory.Read(splitMap.Replace("https://api.rec.test", "http://api.rec.test:8080"), splitSettings, out _) == null &&
+      ServiceDirectory.Read(splitMap.Replace("https://api.rec.test", "https://api.invalid"), splitSettings, out _) == null,
       "strict directory pin, no downgrade or mixed map");
 Invalid(() => ClientSettings.Parse("http://ns.rec.test:8080", "https://match.invalid", "192.168.1.219", 5058, "eu", App));
 var settings = ClientSettings.Parse("https://ns.rec.test:8443", "https://match.rec.test",
@@ -182,15 +176,15 @@ var discovery = JsonSerializer.Serialize(new
     WWW = "https://www.rec.test",
     Notifications = "https://notify.rec.test", PlayerSettings = "https://playersettings.rec.test"
 });
-Check(StartupTrace.Read(discovery.Replace("https://auth.rec.test", "https://API.rec.test:443/"), settings, out _) == null,
+Check(ServiceDirectory.Read(discovery.Replace("https://auth.rec.test", "https://API.rec.test:443/"), settings, out _) == null,
     "reject shared OAuth and API authority");
-Check(StartupTrace.Read(discovery.Replace("https://cdn.rec.test", settings.Discovery.AbsoluteUri), settings, out _) == null,
+Check(ServiceDirectory.Read(discovery.Replace("https://cdn.rec.test", settings.Discovery.AbsoluteUri), settings, out _) == null,
     "reject service collision with discovery");
-Check(StartupTrace.Read(discovery.Replace("\"Geo\"", "\"Extra\""), settings, out _) == null, "reject missing Geo service");
-var trace = StartupTrace.Read(discovery, settings, out var outcome);
+Check(ServiceDirectory.Read(discovery.Replace("\"Geo\"", "\"Extra\""), settings, out _) == null, "reject missing Geo service");
+var trace = ServiceDirectory.Read(discovery, settings, out var outcome);
 Check(trace != null && outcome == "service origins accepted", "discovery map and normalized MatchUrl");
 var automatic = ClientSettings.Parse("https://ns.rec.test:8443", "", "127.0.0.1", 5058, "eu", App);
-var directory = StartupTrace.Read(discovery.Replace(":443/", ":444/"), automatic, out outcome);
+var directory = ServiceDirectory.Read(discovery.Replace(":443/", ":444/"), automatic, out outcome);
 var advertised = new Uri("https://match.rec.test:444/player/connection-info");
 Check(directory != null && !automatic.IsMatchOrigin(advertised) &&
       automatic.IsMatchOrigin(advertised, directory.Match) &&
@@ -199,23 +193,23 @@ Check(directory != null && !automatic.IsMatchOrigin(advertised) &&
 Check(trace.IsAccountChange(new Uri("https://auth.rec.test/connect/token")) &&
       !trace.IsAccountChange(new Uri("https://unrelated.test/connect/token")) &&
       !trace.IsAccountChange(new Uri("http://auth.rec.test/connect/token")), "only the discovered HTTPS auth origin");
-Check(StartupTrace.Read(discovery.Replace(":443/", ":444/"), settings, out outcome) == null &&
+Check(ServiceDirectory.Read(discovery.Replace(":443/", ":444/"), settings, out outcome) == null &&
       outcome == "MatchUrl differs from discovery", "mismatched MatchUrl");
-Check(StartupTrace.Read(discovery.Replace("https://cdn", "http://cdn"), settings, out outcome) == null &&
-      StartupTrace.Read("[]", settings, out outcome) == null, "reject insecure or malformed discovery");
+Check(ServiceDirectory.Read(discovery.Replace("https://cdn", "http://cdn"), settings, out outcome) == null &&
+      ServiceDirectory.Read("[]", settings, out outcome) == null, "reject insecure or malformed discovery");
 // Execute production prefixes against managed game-API fixtures.
 Plugin.Settings = automatic;
 var prefix = typeof(RecNetPlugin.Patches.SendRequestPatch).GetMethod("Prefix",
     System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
 Plugin.Settings = localSettings;
 var pinnedHttp = ClientSettings.Parse("http://ns.rec.test:8080", "http://match.rec.test:8080", "192.168.1.219", 5058, "eu", App);
-Check(StartupTrace.Read(splitMap, pinnedHttp, out _) == null, "honor explicit HTTP match");
-Check(StartupTrace.Read(splitMap.Replace("https://auth.rec.test", "http://auth.rec.test:8080"), localSettings, out _) == null,
+Check(ServiceDirectory.Read(splitMap, pinnedHttp, out _) == null, "honor explicit HTTP match");
+Check(ServiceDirectory.Read(splitMap.Replace("https://auth.rec.test", "http://auth.rec.test:8080"), localSettings, out _) == null,
     "auto selection rejects one mixed origin");
-Check(StartupTrace.Read(localMap.Replace("http://api.rec.test:8080", "https://api.rec.test"), localSettings, out _) == null,
+Check(ServiceDirectory.Read(localMap.Replace("http://api.rec.test:8080", "https://api.rec.test"), localSettings, out _) == null,
     "reject partial service upgrade");
-Check(StartupTrace.Read(null, localSettings, out _) == null &&
-    StartupTrace.Read(splitMap.Replace("\"https://api.rec.test\"", "null"), localSettings, out _) == null, "reject null directory or API");
+Check(ServiceDirectory.Read(null, localSettings, out _) == null &&
+    ServiceDirectory.Read(splitMap.Replace("\"https://api.rec.test\"", "null"), localSettings, out _) == null, "reject null directory or API");
 
 bool initialized = false;
 var splitRequest = new BestHTTP.HTTPRequest { Uri = new Il2CppSystem.Uri("https://ns.rec.net/"),
@@ -262,11 +256,22 @@ foreach (var path in new[] { getPath, "api/config/v1/amplitude", "api/gamesight/
 {
     var req = new BestHTTP.HTTPRequest { Uri = new Il2CppSystem.Uri(path + "?a=%2B&b=x%2Fy"),
         MethodType = path.Contains("gamesight") ? BestHTTP.HTTPMethods.Post : BestHTTP.HTTPMethods.Get };
-    if (path != getPath) RecNetPlugin.Patches.DiscoveryPatch.Prefix(req);
     prefix.Invoke(null, new object[] { req });
-    Check(req.Uri.AbsoluteUri == "http://api.rec.test:8080/" + path + "?a=%2B&b=x%2Fy" &&
-          req.MaxRedirects == 0, "compose API URI once and preserve scheme, port and escapes");
+    Check(!req.Uri.IsAbsoluteUri && req.MaxRedirects == 5, "unowned relative requests remain untouched");
 }
+// Untrusted input must never select an API target by path alone.
+var entries = JsonSerializer.Deserialize<System.Collections.Generic.Dictionary<string,string>>(localMap);
+Check(entries.Count == 33, "expected 33 service origins");
+foreach (var entry in entries)
+{
+    var altered = new System.Collections.Generic.Dictionary<string,string>(entries);
+    altered.Remove(entry.Key);
+    Check(ServiceDirectory.Read(JsonSerializer.Serialize(altered), localSettings, out _) == null, "reject every missing service");
+    altered[entry.Key] = entry.Value.Replace(":8080", ":8081");
+    Check(ServiceDirectory.Read(JsonSerializer.Serialize(altered), localSettings, out _) == null, "reject every wrong local port");
+}
+Check(ServiceDirectory.Read(localMap + "{}", localSettings, out _) == null, "reject trailing JSON");
+Check(ServiceDirectory.Read("{\"API\":\"http://api.rec.test:8080\"," + localMap[1..], localSettings, out _) == null, "reject duplicate API");
 // The game's callback must receive the original object before any text access.
 var raw = new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = localMap };
 int thread = Environment.CurrentManagedThreadId;
@@ -292,21 +297,15 @@ foreach (int code in new[] { 302, 401, 403, 503 })
     requestError.Callback(requestError, failure);
     Check(called == 1 && failure.Decodes == 0, "HTTP error preserved without body inspection");
 }
-Check(StartupTrace.ReadBytes(Encoding.UTF8.GetBytes("\uFEFF" + localMap), localSettings, out _) != null &&
-      StartupTrace.ReadBytes(new byte[StartupTrace.MaxBytes + 1], localSettings, out _) == null,
+Check(ServiceDirectory.ReadBytes(Encoding.UTF8.GetBytes("\uFEFF" + localMap), localSettings, out _) != null &&
+      ServiceDirectory.ReadBytes(new byte[ServiceDirectory.MaxBytes + 1], localSettings, out _) == null,
       "BOM and byte limit");
 Plugin.Debug.Value = false;
-var localTrace = StartupTrace.Read(localMap, localSettings, out _);
-foreach (var bad in new[] { "https://evil.test/", "//evil.test/", "../" + getPath, "http:/" + getPath,
-                            getPath + "#frag", "api/gamesight/event", "api/unrelated", "api/../" + getPath })
-    Check(localTrace.StartupEndpoint(bad, false) == null, "deny ambiguous or unexpected endpoint");
-Check(trace.StartupEndpoint("/" + getPath, false).AbsoluteUri == "https://api.rec.test/" + getPath,
-    "preserve HTTPS");
-var customApi = StartupTrace.Read(discovery.Replace("https://api.rec.test", "https://api.rec.test:8443"), settings, out _);
-Check(customApi.StartupEndpoint(getPath, false).Port == 8443, "custom HTTPS port");
-Check(StartupTrace.Read(localMap.Replace("\"API\"", "\"Other\""), localSettings, out _) == null,
+var customApi = ServiceDirectory.Read(discovery.Replace("https://api.rec.test", "https://api.rec.test:8443"), settings, out _);
+Check(customApi.Api.Port == 8443, "custom HTTPS port");
+Check(ServiceDirectory.Read(localMap.Replace("\"API\"", "\"Other\""), localSettings, out _) == null,
     "reject missing local API");
-Check(StartupTrace.Read(discovery.Replace("\"API\"", "\"Other\""), settings, out var missing) == null &&
+Check(ServiceDirectory.Read(discovery.Replace("\"API\"", "\"Other\""), settings, out var missing) == null &&
     missing == "missing service API", "identify missing required key");
 RecNetPlugin.Patches.SendRequestPatch.Reset();
 Plugin.Settings = automatic;
@@ -326,16 +325,13 @@ Check(appSettings.UseNameServer && appSettings.Server == automatic.NameServer &&
       appSettings.FixedRegion == automatic.Region && appSettings.AppIdRealtime == App &&
       appSettings.Protocol == ExitGames.Client.Photon.ConnectionProtocol.Udp, "reference AppSettings postfix");
 var early = new BestHTTP.HTTPRequest { Uri = new Il2CppSystem.Uri("https://ns.rec.net/?v=1") };
-RecNetPlugin.Patches.DiscoveryPatch.Prefix(early);
-var routed = early.Uri;
-Check(routed.AbsoluteUri == automatic.Discovery.AbsoluteUri + "?v=1" &&
-      early.Callback == null && early.MaxRedirects == 0, "route before connection setup");
 prefix.Invoke(null, new object[] { early });
-Check(ReferenceEquals(early.Uri, routed) && early.DisableCache, "shared hook preserves routed URI");
+Check(early.Uri.AbsoluteUri == automatic.Discovery.AbsoluteUri + "?v=1" &&
+      early.Callback != null && early.MaxRedirects == 0 && early.DisableCache,
+      "single dispatch redirects and installs the observer");
 int failures = 0;
 var failed = new BestHTTP.HTTPRequest { Uri = new Il2CppSystem.Uri("https://ns.rec.net/"),
     Callback = (_, _) => failures++ };
-RecNetPlugin.Patches.DiscoveryPatch.Prefix(failed);
 prefix.Invoke(null, new object[] { failed });
 failed.Callback(failed, null);
 failed.Callback(failed, null);
@@ -406,6 +402,25 @@ using (var resume = new System.Threading.ManualResetEventSlim())
     Check(!inFlight.GetAwaiter().GetResult() && call[2] == null, "invalidation during native object construction");
     LCBFGLBDFHG.Observer = null;
 }
+ReceiveFresh();
+var broken = new BestHTTP.HTTPRequest {
+    Uri = new Il2CppSystem.Uri("https://ns.rec.net/"),
+    Callback = (_, r) => {
+        Check(r != null, "original directory delivered");
+        ReceiveFresh();
+        throw new InvalidOperationException("fixture initialization failure");
+    }
+};
+prefix.Invoke(null, new object[] { broken });
+bool propagated = false;
+try { broken.Callback(broken, new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = discovery }); }
+catch (InvalidOperationException failure) when (failure.Message == "fixture initialization failure") { propagated = true; }
+Check(propagated && !Allow(), "failed native callback revokes synchronously acquired ticket");
+var quarantined = Start("https://match.rec.test/player/connection-info");
+quarantined.Callback(quarantined, new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = ticketBody });
+Check(!Allow(), "failed native callback requires fresh discovery");
+var clean = Start("https://ns.rec.net/");
+clean.Callback(clean, new BestHTTP.HTTPResponse { StatusCode = 200, DataAsText = discovery });
 ReceiveFresh();
 var change = Start("https://auth.rec.test/account/me/changepassword", BestHTTP.HTTPMethods.Post);
 Check(!Allow() && change.MaxRedirects == 0, "password rotation clears ticket");

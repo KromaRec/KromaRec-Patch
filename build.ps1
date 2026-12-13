@@ -30,6 +30,13 @@ try {
     }
     if (!(Test-Path -LiteralPath $patchConfig -PathType Leaf)) { throw "Missing patch configuration: $patchConfig" }
     if (!$clientConfig) { throw "Missing client $relativeConfig. Specify the KromaRecClient directory with -ClientPath." }
+    Write-Host "Client config: $clientConfig"
+    $configs = @($patchConfig, $clientConfig)
+    foreach ($name in @('local-http.cfg','local-tls-services.cfg','https.cfg','https-8080.cfg')) {
+        $profile = Join-Path $PSScriptRoot "config/$name"
+        if (!(Test-Path -LiteralPath $profile -PathType Leaf)) { throw "Missing $name in config. Extract the complete archive." }
+        $configs += $profile
+    }
     if (![Environment]::Is64BitProcess) { throw 'Use an x64 PowerShell process and x64 SDK.' }
     if (!(Get-Command dotnet -ErrorAction SilentlyContinue) -or
         !(& dotnet --list-sdks | Where-Object { $_ -match '^6\.0\.428 ' }) -or
@@ -52,14 +59,14 @@ try {
     Run-DotNet run --project tests/ProtocolChecks.csproj -c Release
     & "$PSScriptRoot/tests/Bindings.ps1" -LoaderPath $core
     Run-DotNet build tests/LoaderApi/LoaderApi.csproj -c Release "-p:LoaderPath=$core"
-    foreach ($cfg in @($patchConfig, $clientConfig, (Join-Path $PSScriptRoot 'config/local-http.cfg'), (Join-Path $PSScriptRoot 'config/local-tls-services.cfg'), (Join-Path $PSScriptRoot 'config/https.cfg'), (Join-Path $PSScriptRoot 'config/https-8080.cfg'))) {
+    foreach ($cfg in $configs) {
         Run-DotNet run --project tests/BepInExConfig -c Release "-p:LoaderPath=$core" '--' $cfg
     }
     Write-Host 'Building production DLL from local game Interop.'
     Run-DotNet build KromaRec-Patch.csproj -c Release "-t:Rebuild" "-p:GamePath=$game" "-p:LoaderPath=$core"
     $dll = Get-Item -LiteralPath "$PSScriptRoot/bin/Release/net6.0/KromaRec.Patch.dll"
     $identity = [Reflection.AssemblyName]::GetAssemblyName($dll.FullName)
-    if ($identity.Name -cne 'KromaRec.Patch' -or $identity.Version.ToString() -ne '0.5.9.0') {
+    if ($identity.Name -cne 'KromaRec.Patch' -or $identity.Version.ToString() -ne '0.6.0.0') {
         throw 'The production build emitted an unexpected assembly identity.'
     }
     Write-Host "DLL $($dll.FullName)"

@@ -9,7 +9,7 @@ with tempfile.TemporaryDirectory() as work:
     game = Path(work)
     cfg = game / 'BepInEx/config/net.kromarec.patch.cfg'
     cfg.parent.mkdir(parents=True)
-    cfg.write_bytes((root / 'config' / cfg.name).read_bytes())
+    cfg.write_bytes((root / 'config' / 'https.cfg').read_bytes())
     log = game / 'BepInEx/LogOutput.log'
     log.write_text('Discovery GET via HTTPS to ns.rec.test:443.\nDiscovery failed before HTTP.\nLegacyTlsAuthentication.NotifyServerCertificate\n')
     curl = game / 'curl.exe'
@@ -17,6 +17,7 @@ with tempfile.TemporaryDirectory() as work:
 case "$*" in
   *--version*) echo Schannel ;;
   *--tlsv1.2*--tls-max*1.2*https://ns.rec.test/) printf 200 ;;
+  *revocation.test*) echo CRYPT_E_NO_REVOCATION_CHECK; exit 35 ;;
   *) exit 35 ;;
 esac
 """)
@@ -29,4 +30,6 @@ esac
     cfg.write_text('[Backend]\nBaseUrl=https://other.test\n')
     output = subprocess.check_output(cmd, env=env, text=True)
     assert 'TLS_HANDSHAKE_FAILED' in output and 'OTHER_ORIGIN' in output
+    cfg.write_text('[Backend]\nBaseUrl=https://revocation.test:8080\n')
+    assert "REVOCATION_CHECK_UNAVAILABLE" in subprocess.check_output(cmd, env=env, text=True)
     print('PASS | Schannel CLI fixture and native log correlation')

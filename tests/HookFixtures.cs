@@ -96,14 +96,6 @@ namespace RecNetPlugin {
     }
 }
 #endif
-#if !LOADER_API_CHECK
-internal static class UnityLogFixture
-{
-    internal static Action<string, string, int> Listener;
-    public static void add_logMessageReceived(Action<string, string, int> handler) => Listener += handler;
-    public static void remove_logMessageReceived(Action<string, string, int> handler) => Listener -= handler;
-}
-#endif
 namespace Analytics { internal class NamespaceCollision {} }
 namespace UnityEngine.Analytics {
     internal static class PerformanceReporting

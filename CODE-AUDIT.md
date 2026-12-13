@@ -1,3 +1,5 @@
+> Historical evidence for earlier releases. For 0.6.0 see AUDIT.md and verification-0.6.0.md.
+
 # Code audit • 0.5.2
 
 ## Manifest-free revision

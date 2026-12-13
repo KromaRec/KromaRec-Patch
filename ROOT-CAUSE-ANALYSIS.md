@@ -1,25 +1,31 @@
-# RecNet startup · 0.5.9 experimental
+# RecNet startup · evidence as of 2026-12-13
 
-## What the log establishes
+## Confirmed failure boundaries
 
-The supplied 0.5.8 run loaded the plugin, accepted API http port 8080 in the patch and completed three independent Il2CppSystem.Uri constructions. It does not establish that the game's service dictionary initialized. The first null frame was NOEJICCJIPP.KJMINOEBABI, followed by NDFLHBFOIGB.CEKNNIFPOPG and CHNLCOIEBMH+MALENFONBBN.Invoke.
+**HTTP, 0.5.9.** The developer reports loader, hooks, GET / and acceptance of the HTTP directory on 8080. The earliest reported RecNet exception is a null reference in the path containing NOEJICCJIPP.KJMINOEBABI and NDFLHBFOIGB.CEKNNIFPOPG. Earlier stacks show CDMLNBEJKKH..ctor, FACHPIFDBPF..ctor, CDMLNBEJKKH.GPGHDDABLEF and NDFLHBFOIGB+CNKMFIAEBDB.MoveNext during the scheme failure. These are frame names, without resolved overloads or argument values. No matching game-originated startup HTTP completions were demonstrated. A later missing-key error supplies neither a key nor a dictionary identity. The precise root cause is open.
 
-For POST api/gamesight/event and both GETs (api/gameconfigs/v1/all and api/config/v1/amplitude), the earliest scheme frame is CDMLNBEJKKH..ctor, then FACHPIFDBPF..ctor, CDMLNBEJKKH.GPGHDDABLEF and NDFLHBFOIGB+CNKMFIAEBDB.MoveNext. There are three such stacks, zero relative-resolution markers and zero BestHTTP startup submissions in the supplied log. The later key failure is in MoveNext, after notebook. The key is unknown. A logging frame is not an additional constructor failure.
+**HTTPS, 0.5.9.** The supplied Windows log reaches the configured ns.rec.test:8080 GET, then reports failure before HTTP with user_canceled(90) in LegacyTlsAuthentication.NotifyServerCertificate. Certificate processing blocked that run. The separate Schannel runs reported CRYPT_E_NO_REVOCATION_CHECK under both TLS versions despite browser, OpenSSL and root-store checks. BestHTTP's underlying rejection reason remains unknown. The later Steam error is a separate observation.
 
-## Why the changes missed this path
+## Confirmed integration defects and changes
 
-- 0.5.6 added relative resolution at BestHTTP and independent URI probes. The probes succeeded, while the failing requests did not reach that resolver.
-- 0.5.7 added frame capture and support for a pinned HTTPS service directory. Frame capture ran. The logged service remained HTTP.
-- 0.5.8 allowed a complete HTTPS map with blank MatchUrl and refused session downgrades. The actual accepted directory was still HTTP. This was not a test of the secure path.
+| Evidence | Decision in 0.6.0 | Scope |
+|---|---|---|
+| Both 0.5.9 dispatch prefixes could process the same request. The completion observer on SendRequestImpl emitted the discovery marker. | One dispatch prefix handles routing and observation. No global interception of constructors. | Removes duplicate routing. Confirm the later rewrite still takes effect before connection selection on Windows. |
+| A relative path alone has no authority. The old three-route resolver runs only after a request exists. | Removed destination guessing and startup-specific HTTP logging. | Prevents unrelated relative calls being assigned the API authority. Cannot repair an earlier constructor failure. |
+| In 0.5.9 an exception escaping the original callback could leave the accepted epoch and a reentrant ticket active. | Roll back admission and that ticket only for the current epoch, then propagate. Exercise both rollback and supersession in tests. | A managed lifecycle defect. No evidence that this caused the observed native null. |
+| An observer installation failure could leave HTTPS discovery without validation. | Fail discovery observer setup explicitly, with admission already closed. | Harmony propagation across IL2CPP remains unverified. |
+| A user configuration had two MatchUrl definitions. The original profiles in the inspected archive included https-8080.cfg. | Reject duplicates before binding, enforce every expected path in build and extracted-tree tests. | Configuration ambiguity is reproducible. The source of any earlier missing file is unknown. |
+| Prior synthetic URI and reflected log probes gave no constructor argument values. | Removed the Unity frame listener and probe plumbing. Validate bounded UTF-8 once. | Keeps the original valid game response and avoids extra callback work. |
 
-## Independent hypotheses
+## Hypotheses requiring a controlled run
 
-| Hypothesis | Finding and next discriminating evidence |
-|---|---|
-| HTTPS required | Plausible. Discovery and Uri parsing do not exercise RecNet policy. Compare the same hosts on port 8080 using real HTTPS. A certificate failure cannot answer this question. |
-| Directory representation | The live 0.10.8 maps matched the expected keys and authorities under both schemes. No missing API label or malformed service origin reproduced. A dependency on the three omitted reporting labels remains unproven. |
-| Incomplete initialization | The preceding null exception could leave state unset. Neither the object nor a data dependency is identified. Compare its occurrence on a successful run. |
-| Different actual arguments | No native argument values or selected overload are in the log. The independent probe composed its own values. The generated wrapper report cannot reveal runtime data or the constructor body. |
-| Corrections too late | Supported by frame order and missing BestHTTP markers. A send hook cannot repair a request that never exists. Retained it for discovery, tickets and actual submitted requests. |
+1. **Scheme policy.** RecFlare emits HTTPS. HTTP discovery succeeding says little about a separate native request type. Test with trusted HTTPS end to end. A successful public run changes host and possibly port too. Attribute the result specifically to scheme only with equivalent origins and an identified native check.
+2. **Service contract.** The 33 expected keys match the backend. RecFlare lists three additional labels. Resolve the specific failing lookup or null field before adding any service. No invented endpoints are supplied.
+3. **Initialization order.** Correlate the first null with the actual game callback and dictionary population. An earlier exception could interrupt initialization. Its order alone cannot establish causation.
+4. **Arguments.** The old IL2CPP probe combined a known origin and literal paths. The actual constructors may receive a different argument, an unset field or a different service identifier. Compare the selected overload and sanitized inputs at the first failure if supported instrumentation is available.
 
-The fault boundary is localized. The precise rejected value and rule remain unknown. No forced URI substitution, invented dictionary entries or scheme-policy bypass is justified. See NATIVE-TESTING.md for acceptance criteria.
+## Rejected explanations and next evidence
+
+The 0.10.8 server answers all three routes under direct and TLS tests. A missing handler would require an HTTP request to arrive first. A late BestHTTP patch cannot change a constructor that already threw. Neither the successful URI probes nor the unsuccessful TLS run establishes whether native HTTP works. No evidence connects platform initialization to the TLS alert.
+
+Obtain the genuine wrapper report and the paired runs in NATIVE-TESTING.md. Check the first exception before changing any binding. No private assembly, API key, account data or raw traffic is needed in a shared report.

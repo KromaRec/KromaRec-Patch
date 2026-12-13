@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from https_preflight import verify
+from https_preflight import verify, prepare_profile
 
 binary = Path(sys.argv[1]).resolve()
 assert subprocess.check_output([binary, "--version"], text=True).strip() in ("KromaRec 0.10.4", "KromaRec 0.10.5", "KromaRec 0.10.6", "KromaRec 0.10.7", "KromaRec 0.10.8")
@@ -79,6 +79,9 @@ with tempfile.TemporaryDirectory() as tmp:
 
         with ThreadingHTTPServer(("127.0.0.1", 8080 if paired else 0), Proxy) as proxy:
             ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            # Certificate-only probes close immediately after the handshake. Avoid
+            # post-handshake ticket writes to their already closed test sockets.
+            ctx.num_tickets = 0
             ctx.load_cert_chain(cert, key)
             proxy.socket = ctx.wrap_socket(proxy.socket, server_side=True)
             thread = threading.Thread(target=proxy.serve_forever)
@@ -170,6 +173,26 @@ with tempfile.TemporaryDirectory() as tmp:
                         subprocess.run(["dotnet", "run", "--project", "tests/ProtocolChecks.csproj", "-c", "Release", "--", "--tls-directory-stdin"],
                             cwd=Path(__file__).resolve().parents[1], input=json.dumps(directory) + "\n", text=True, check=True, timeout=90)
                         print("PASS | TLS startup routes, strict upstream scheme and managed consumption of live directory")
+                    output = Path(tmp)/"candidate.cfg"
+                    try:
+                        prepare_profile(output, "https://ns.rec.test", "192.168.1.219")
+                    except ValueError as exc:
+                        assert "trust chain failed" in str(exc) and not output.exists()
+                    else:
+                        raise AssertionError("untrusted configuration exported")
+                    # The disposable issuer is trusted in this process only.
+                    with patch.dict(os.environ, {"SSL_CERT_FILE":str(root)}):
+                        prepare_profile(output, "https://ns.rec.test", "192.168.1.219")
+                    cfg = output.read_text()
+                    try:
+                        prepare_profile(output, "https://ns.rec.test", "192.168.1.219")
+                    except ValueError as exc:
+                        assert "output exists" in str(exc) and output.read_text() == cfg
+                    else:
+                        raise AssertionError("existing configuration overwritten")
+                    assert cfg.count("MatchUrl = https://match.rec.test") == 1
+                    assert "NameServerHost = 192.168.1.219" in cfg and "Region = eu" in cfg and "Debug = false" in cfg
+                    print("PASS | HTTPS export and rejection of untrusted issuer")
                     verify("https://ns.rec.test", ca=str(root))
                     verify("https://ns.rec.test", "https://match.rec.test", str(root), tls12=True, all_services=True)
                     try:

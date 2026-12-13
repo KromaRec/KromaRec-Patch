@@ -7,6 +7,7 @@ bool validate = args.Length == 2 && args[1] == "--validate";
 var temporary = Path.GetTempFileName();
 try
 {
+    ClientSettings.CheckUnique(File.ReadLines(args[0]));
     File.Copy(args[0], temporary, true);
     var config = new ConfigFile(temporary, false) { SaveOnConfigSet = false };
     bool development = Path.GetFileName(args[0]) is "local-http.cfg" or "net.kromarec.patch.cfg";

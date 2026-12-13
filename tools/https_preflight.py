@@ -2,6 +2,9 @@
 """Check trusted HTTPS discovery and bootstrap from a client-side machine."""
 # Adapted from KromaRec 0.10.4 tools/https_preflight.py. See LICENSE-KromaRec-backend.
 import argparse
+import configparser
+from pathlib import Path
+import re
 import json
 import socket
 import ssl
@@ -50,9 +53,14 @@ def verify(nameserver, match=None, ca=None, tls12=False, all_services=False):
         context.minimum_version = context.maximum_version = ssl.TLSVersion.TLSv1_2
     opener = build_opener(ProxyHandler({}), NoRedirect(), HTTPSHandler(context=context))
 
-    def fetch(origin, route, label, method="GET"):
+    def fetch(origin, route, label, method="GET", empty=False):
         try:
             with opener.open(Request(origin + route, method=method), timeout=10) as result:
+                if empty:
+                    if result.status != 200 or result.read(1):
+                        raise ValueError(f"{label}: expected empty HTTP 200")
+                    print(f"HTTP 200 empty | {label}")
+                    return
                 if result.status != 200 or result.headers.get_content_type() != "application/json":
                     raise ValueError(f"{label}: expected HTTP 200 application/json")
                 body = result.read(2 * 1024 * 1024 + 1)
@@ -122,7 +130,12 @@ def verify(nameserver, match=None, ca=None, tls12=False, all_services=False):
     if not isinstance(status, dict) or status.get("VersionStatus") != 0:
         raise ValueError("versioncheck: server does not accept 20230414")
     fetch(origins["API"], "/api/config/v2", "initial config")
-    fetch(origins["API"], "/api/gameconfigs/v1/all", "game configs")
+    configs = fetch(origins["API"], "/api/gameconfigs/v1/all", "game configs")
+    if not isinstance(configs, list) or not configs:
+        raise ValueError("empty game configuration")
+    if not isinstance(fetch(origins["API"], "/api/config/v1/amplitude", "amplitude config"), dict):
+        raise ValueError("invalid amplitude configuration")
+    fetch(origins["API"], "/api/gamesight/event", "empty Gamesight ACK", "POST", empty=True)
     fetch(origins["Accounts"], "/emojiConfig/whitelistedEmojis", "emoji config")
     fetch(origins["CDN"], "/config/LoadingScreenTipData", "CDN loading tips")
     room = fetch(origins["Rooms"], "/rooms/13", "Orientation room")
@@ -144,6 +157,30 @@ def verify(nameserver, match=None, ca=None, tls12=False, all_services=False):
                        for transport in negotiation.get("availableTransports", []))):
         raise ValueError("SignalR negotiation: expected a text WebSocket transport")
     print("PASS | HTTPS startup preflight")
+    return origins
+
+
+def prepare_profile(destination, nameserver, photon_host, match=None):
+    """Export a new config only after normal trust and every origin pass."""
+    if not photon_host or len(photon_host) > 253 or not all(
+        re.fullmatch(r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?", label)
+        for label in photon_host.split(".")
+    ):
+        raise ValueError("provide a Photon host name or IPv4 address without a port")
+    if Path(destination).exists():
+        raise ValueError("output exists, choose a new profile filename")
+    ns = https_origin(nameserver)
+    origins = verify(ns, match, all_services=True)
+    profile = configparser.ConfigParser(interpolation=None)
+    profile.optionxform = str
+    with (Path(__file__).resolve().parents[1] / "config/https.cfg").open() as source:
+        profile.read_file(source)
+    profile["Backend"]["BaseUrl"] = ns
+    profile["Backend"]["MatchUrl"] = origins["Matchmaking"]
+    profile["Photon"]["NameServerHost"] = photon_host
+    with Path(destination).open("x", encoding="utf-8") as output:
+        profile.write(output)
+    print("PASS | new HTTPS profile written. No installed config changed.")
 
 
 
@@ -154,8 +191,15 @@ if __name__ == "__main__":
     parser.add_argument("--ca", help="optional trusted CA PEM used for the preflight")
     parser.add_argument("--tls12", action="store_true", help="test TLS 1.2 with normal trust and hostname checks")
     parser.add_argument("--all-services", action="store_true", help="check TLS for all required service origins advertised by the trusted directory")
+    parser.add_argument("--write-profile", help="new .cfg output after mandatory TLS and API checks")
+    parser.add_argument("--photon-host", help="independent UDP NameServer for the exported profile")
     args = parser.parse_args()
     try:
-        verify(args.nameserver, args.match_url, args.ca, args.tls12, args.all_services)
-    except ValueError as exc:
+        if args.write_profile:
+            if args.ca or args.tls12:
+                parser.error("production export uses system trust and default TLS negotiation")
+            prepare_profile(args.write_profile, args.nameserver, args.photon_host, args.match_url)
+        else:
+            verify(args.nameserver, args.match_url, args.ca, args.tls12, args.all_services)
+    except (ValueError, OSError) as exc:
         parser.exit(1, f"FAIL | {exc}\n")

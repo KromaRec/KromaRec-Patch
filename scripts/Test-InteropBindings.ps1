@@ -11,7 +11,7 @@ $requiredType = switch ($name) {
 $type = $assembly.MainModule.GetType($requiredType)
 if (!$type) { throw "Incompatible $name.dll. Missing 20230414 type $requiredType." }
 if ($name -eq 'BestHTTP') {
-    foreach ($entry in @('SendRequest','SendRequestImpl')) {
+    foreach ($entry in @('SendRequestImpl')) {
         $hooks = @($type.Methods | Where-Object {
             $_.Name -ceq $entry -and !$_.IsAbstract -and !$_.HasGenericParameters -and
             $_.Parameters.Count -eq 1 -and $_.Parameters[0].ParameterType.FullName -ceq 'BestHTTP.HTTPRequest'

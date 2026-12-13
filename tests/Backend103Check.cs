@@ -32,7 +32,7 @@ internal static class Backend103Check
         var map = await Fetch("ns", "/", HttpMethod.Get);
         if (map.Contains("http://auth.rec.test:8080"))
             settings = ClientSettings.Parse("http://ns.rec.test:8080", "", "127.0.0.1", 5058, "eu", app);
-        var trace = StartupTrace.Read(map, settings, out var status);
+        var trace = ServiceDirectory.Read(map, settings, out var status);
         if (trace == null || !trace.IsAccountChange(new Uri(trace.Auth, "/connect/token")))
             throw new Exception(status);
         var signup = new Dictionary<string, string> {

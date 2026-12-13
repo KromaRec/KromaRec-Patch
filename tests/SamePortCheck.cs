@@ -27,14 +27,12 @@ internal static class SamePortCheck
                     Uri = new Il2CppSystem.Uri(new Uri(api, route).AbsoluteUri),
                     MethodType = route.EndsWith("/event") ? HTTPMethods.Post : HTTPMethods.Get
                 };
-                DiscoveryPatch.Prefix(startup);
                 hook.Invoke(null, new object[] { startup });
                 if (startup.Uri.AbsoluteUri != "https://api.rec.test:8080/" + route)
                     throw new Exception("Startup authority or path changed");
                 Console.WriteLine($"ROUTE {startup.MethodType.ToString().ToUpperInvariant()} {startup.Uri.AbsoluteUri}");
             }
         };
-        DiscoveryPatch.Prefix(req);
         hook.Invoke(null, new object[] { req });
         if (req.Uri.AbsoluteUri != "https://ns.rec.test:8080/" || req.MaxRedirects != 0)
             throw new Exception("Discovery was not routed to the configured HTTPS listener");

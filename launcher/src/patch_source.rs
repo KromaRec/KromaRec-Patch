@@ -1,5 +1,4 @@
 pub const FILES: &[(&str, &[u8])] = &[
-    ("Integration/StartupFrames.cs", include_bytes!("../../Integration/StartupFrames.cs")),
     ("Plugin.cs", include_bytes!("../../Plugin.cs")),
     (
         "KromaRec-Patch.csproj",
@@ -23,8 +22,8 @@ pub const FILES: &[(&str, &[u8])] = &[
         include_bytes!("../../Integration/PhotonTicketCache.cs"),
     ),
     (
-        "Integration/StartupTrace.cs",
-        include_bytes!("../../Integration/StartupTrace.cs"),
+        "Integration/ServiceDirectory.cs",
+        include_bytes!("../../Integration/ServiceDirectory.cs"),
     ),
     (
         "Patches/PhotonPatches.cs",

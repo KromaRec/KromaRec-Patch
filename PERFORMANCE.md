@@ -1,19 +1,12 @@
-# Performance comparison • 2026-12-07
+# Discovery cost
 
-Linux x86-64, .NET SDK 6.0.428, Release, same worker and managed fixtures. tests/compare_performance.py injects only the matching measurement block into a temporary copy of 0.5.1. The 0.5.2 production optimization checks whether a callback is still eligible before decoding its body. It repeats the generation check at commit to protect concurrent session changes.
+An identical Release harness on Linux x86-64 with .NET SDK 6.0.428 parsed config/local-services.json from the same byte array. Each version had a warm-up batch and seven timed batches. The table gives medians. GC.GetAllocatedBytesForCurrentThread measures cumulative allocations on the calling thread.
 
-| Median of five observations | 0.5.1 | 0.5.2 |
-| --- | ---: | ---: |
-| 10,000 superseded ticket callbacks, milliseconds | 87.682 | 0.597 |
-| Response bodies decoded in the batch | 10,000 | 0 |
-| Managed bytes allocated on the measured thread during the batch | 30,160,000 | 0 |
-| 1,000,000 uncontended valid cache reads, milliseconds | 15.59 | 15.41 |
-| Managed bytes during cache reads | 0 | 0 |
+| Parser | Time for 2,000 maps | Bytes allocated per map |
+|---|---:|---:|
+| 0.5.9 StartupTrace | 98.481 ms | 25,008 |
+| 0.6.0 ServiceDirectory | 13.757 ms | 1,304 |
 
-The intentionally extreme callback test pre-creates the requests and response fixture, invalidates the entire batch and times only completion. One warm-up batch precedes the five samples. Every original callback had to run and the cache had to stay empty. Valid reads used 10,000 warm-up iterations and a fixed clock value. The small valid-read difference is within likely timing noise. Neither test measures normal gameplay, network latency, retained memory or IL2CPP allocations.
+The new reader uses a bit for each required key and compares local origins against precomputed strings. It reuses two immutable local snapshots. Allocations dropped 94.8% in this workload. Static initialization, first-use memory, network I/O, native copies, TLS and game time are excluded. There is no measured game FPS, working set or startup time. Discovery normally runs infrequently.
 
-The musl backend smoke run used 3,544 KiB idle RSS and 6,524 KiB with 100 warm keep-alives. During ten-peer wire tests, musl backend and Luxon measured 3,960 and 5,120 KiB RSS with 900 deliveries in 10.423 seconds. The glibc run measured 24,700 and 5,192 KiB with 900 deliveries in 10.290 seconds. These counters belong to the server processes.
-
-The patch adds no polling, worker or new package. Launcher uses on-demand operations and a bounded optional launch wait. Local folder detection skips the Steam fallback when it finds a complete local candidate. Source embedding removes the duplicate distribution tree. An identical DLL repair avoids replacing the plugin file. Native CPU, RAM, disk activity and frame times are NOT TESTED.
-
-Run python3 tests/compare_performance.py /path/to/extracted-0.5.1 with the pinned SDK in PATH.
+Reproduce from the source root with `python3 tests/compare_performance.py ../prev59` where prev59 contains the unmodified extracted 0.5.9 sources. Results vary by host. The helper is independent of the production project.

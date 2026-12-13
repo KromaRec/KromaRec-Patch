@@ -7,7 +7,7 @@ using HarmonyLib;
 
 namespace RecNetPlugin;
 
-[BepInPlugin(Id, "KromaRec Patch (20230414)", "0.5.9")]
+[BepInPlugin(Id, "KromaRec Patch (20230414)", "0.6.0")]
 public class Plugin : BasePlugin
 {
     internal const string Id = "net.kromarec.patch";
@@ -23,6 +23,17 @@ public class Plugin : BasePlugin
     {
         if (harmony != null) return;
         Log = base.Log;
+        // Check before Bind can persist a silently collapsed duplicate.
+        try
+        {
+            if (System.IO.File.Exists(Config.ConfigFilePath))
+                ClientSettings.CheckUnique(System.IO.File.ReadLines(Config.ConfigFilePath));
+        }
+        catch (Exception e)
+        {
+            Log.LogError(e is ArgumentException ? e.Message : "Cannot read patch configuration.");
+            return;
+        }
         var enabled = Config.Bind("General", "Enabled", true, "Enable the KromaRec client integration.");
         Debug = Config.Bind("General", "Debug", true, "Log discovery and sanitized HTTP outcomes.");
         var backend = Config.Bind("Backend", "BaseUrl", "http://ns.rec.test:8080", "HTTPS discovery or isolated http://ns.rec.test:8080 for test accounts.");
@@ -54,7 +65,7 @@ public class Plugin : BasePlugin
         {
             try
             {
-                if (!StartupTrace.LocalHostsReady())
+                if (!ServiceDirectory.LocalHostsReady())
                 {
                     Log.LogError("Local HTTP requires the isolated hosts mappings in config/local-hosts.example.");
                     return;
@@ -72,7 +83,6 @@ public class Plugin : BasePlugin
         try
         {
             Patches.TicketAuth.Install(harmony);
-            harmony.CreateClassProcessor(typeof(Patches.DiscoveryPatch)).Patch();
             harmony.CreateClassProcessor(typeof(Patches.PhotonPatches)).Patch();
             harmony.CreateClassProcessor(typeof(Patches.SendRequestPatch)).Patch();
         }
@@ -82,10 +92,9 @@ public class Plugin : BasePlugin
             Log.LogError($"Could not install required hooks ({error.GetType().Name}).");
             return;
         }
-        if (Debug.Value) StartupFrames.Start();
         if (DisableTelemetry.Value)
             Patches.UnityTelemetryPatch.Apply();
-        Log.LogInfo("KromaRec 0.5.9 hooks installed.");
+        Log.LogInfo("KromaRec 0.6.0 hooks installed.");
     }
 
     public override bool Unload()
@@ -93,7 +102,6 @@ public class Plugin : BasePlugin
         if (harmony == null) return true;
         try
         {
-            StartupFrames.Stop();
             harmony.UnpatchSelf();
             harmony = null;
             return true;

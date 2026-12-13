@@ -1,3 +1,10 @@
+# 0.6.0 · experimental · 2026-12-13
+
+- Consolidate BestHTTP dispatch, remove speculative relative routing and the reflected Unity log listener, and stream validation of the 33 origins.
+- Invalidate admission and nested tickets on escaping discovery callback errors. Reject duplicate INI keys before binding.
+- Add a verified HTTPS profile export, build profile checks, regression tests and updated Setup and Launcher sources.
+- Native RecNet initialization remains open. See NATIVE-TESTING.md before deployment.
+
 # 0.5.9 · experimental · 2026-12-13
 
 - Preserve real 4xx/5xx discovery responses for the game. Validate the successful directory directly from bounded UTF-8 bytes before handing off the untouched response. Remove the three pre-callback URI probes.

@@ -1,16 +1,17 @@
-# KromaRec 0.10.6 and future contracts
+# KromaRec 0.10.8 and Luxon 1.5
 
-The tested backend archive has SHA-256 c5980717f83e77e0137a7e111747ba8109b34f67987cc7391f0d7636d2408baa. The executable reported 0.10.6. The tests used disposable databases, fresh secrets and loopback endpoints. The remote Cargo.toml returned 0.10.5 during review.
+Use the unmodified backend release. Start from its documented environment files, private keys, disposable database and assets. Use its check-config before starting. Never expose the admission gate. Set KROMAREC_PHOTON_REGION=eu and KROMAREC_PHOTON_REALTIME_APP_ID=7a6eafd9-8a49-47bd-98da-c743525a3e72. Match the Luxon configuration. Keep secrets server-side.
 
-| Boundary | Confirmed behavior to preserve |
-| --- | --- |
-| Discovery and startup | Distinct bare HTTPS service authorities, including Auth, Accounts, API and Matchmaking. The game version check accepts 20230414. Preserve Host, ports, SNI, full certificate chains and WebSocket upgrades. |
-| Authentication | POST /connect/token handles configured create_account, password and refresh_token grants. GET /account/me identifies the current account. Password rotation invalidates the previous bearer. Launcher uses an access credential for its own profile. Game renewal remains a separate flow. |
-| Realtime | GET /player/connection-info on Matchmaking requires valid account authorization. Preserve the success/value shape, photonAuthToken, photonRealtimeAppId, photonRegion and account subject. Keep signature, expiry, generation, capacity, privacy and admission checks server-side. |
-| Social and rooms | Backend tests exercised relationships, friend requests, invitation pushes, party recipients, privacy, room allocation, leave/rejoin and SignalR presence. The game must issue the supported requests. |
-| Matchmaking | 0.10.6 tested the QoS endpoint, v2 room and subroom requests, private player denial and shared allocation. Earlier missing-route observations for these cases are superseded. Presence logout has application-specific semantics. Do not equate a successful logout HTTP status to global bearer revocation. |
-| Luxon 1.5 | The server-issued handoff, encrypted authentication, rejection of unauthorized or expired admissions and eviction after password, logout and ban transitions passed at the protocol boundary. |
+| Variable | Isolated LAN | Public HTTPS example |
+|---|---|---|
+| KROMAREC_NETWORK_MODE | local-http | https-proxy |
+| KROMAREC_DOMAIN | rec.test | operator's DNS suffix |
+| KROMAREC_BIND | 192.168.1.219:8080 | 127.0.0.1:8080 |
+| KROMAREC_HTTP_CLIENT | 192.168.1.206 | unset |
+| KROMAREC_HTTPS_PORT | unset | 443 |
 
-## Remaining gaps
+The LAN profile permits one remote client. For two independent PCs use trusted HTTPS. Never broaden the plaintext listener. For the HTTPS profile, preserve the original Host and WebSocket upgrade. Reject public plaintext. Ensure a trusted local proxy supplies a single X-Forwarded-Proto value of https for genuine TLS requests, replacing untrusted headers. Disable caching of API/auth responses. Keep TLS chain, hostname and revocation enforcement. Cloudflare Tunnel is optional for HTTP services and WSS. Supply a separate authorized UDP path for NameServer, Master and Game.
 
-The supplied compat/routes-0.10.6.md marks 518 registrations missing, including POST /matchmake/invite/:inviteId, party chat threads and edits to account display name and username. It marks /invite and v2 matchmaking partial. A delivered invitation notification does not prove a join-by-invite-ID route. No new mandatory server change emerged on the specific passing flows. Prioritize an unimplemented call after recording its actual method, host, sanitized path, status and impact on 20230414. Keep negative admission cases in regression coverage. No additional login exchange, platform replacement or server contract was introduced.
+GET / at discovery must return a JSON object of 33 distinct service names and absolute origin strings. The isolated examples in config/local-services.json and config/local-tls-services.json show exact names. Matchmaking uses match, Images uses img, Notifications uses notify and StringsCDN uses strings-cdn. Non-default external ports must appear in all advertised origins. Startup requires Gamesight POST 200 with an empty body, GameConfigs GET 200 with a nonempty JSON list and Amplitude GET 200 with a JSON object. The test tools send an empty Gamesight request without event data.
+
+config/https-8080.cfg and the matching environment and Caddy examples are optional lab controls. They require trusted TLS on 8080. The earlier private-CA native run failed. The legacy split lab profile pins HTTPS services on 443 with HTTP discovery. It retains the trust limitations of plaintext discovery. Never use either lab setup as evidence of public readiness. No backend or Luxon change is established by the available traces.

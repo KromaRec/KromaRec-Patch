@@ -1,3 +1,11 @@
+# 0.6.0 · 2026-12-13 · native acceptance pending
+
+Use the matching installer or rebuild Launcher 0.3.0 from this tree. Preserve the 12 embedded build inputs, EU and AppId defaults, quoted "-t:Rebuild", script-relative sibling-first and nested fallback layouts, optional -ClientPath and manifest-free build. Keep all six profiles, especially config/https-8080.cfg. Never append a second MatchUrl.
+
+0.5.9 direct HTTP got past discovery before a null and constructor failure. Private HTTPS stopped earlier. 0.6.0 uses only SendRequestImpl for routing and response observation. First confirm that the configured server still receives GET /. Then run the trusted HTTPS comparison and collect genuine obj/RecNet-signatures.txt, the first sanitized stack and time-correlated server statuses. Keep distinctions between directory acceptance, native initialization and gameplay. Do not infer native state from managed fixtures. See ROOT-CAUSE-ANALYSIS.md and NATIVE-TESTING.md. No server changes are pending on current evidence.
+
+Earlier entries below record historical results. Current instructions take precedence.
+
 # 0.5.9 · experimental candidate
 
 Do not repeat the successful standalone URI probe or treat a request rewrite as a pre-constructor fix. The 0.5.8 Windows log shows three CDMLNBEJKKH..ctor failures and zero startup sends. A real Windows A/B result and obj/RecNet-signatures.txt are missing. Follow NATIVE-TESTING.md. Keep the KromaRec API, Luxon admission, EU defaults, both config paths and manifest-free build. Do not mark this candidate accepted until the three requests arrive from the game and startup passes notebook.
