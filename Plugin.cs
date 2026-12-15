@@ -9,7 +9,7 @@ using UnityEngine.SceneManagement;
 
 namespace RecNetPlugin;
 
-[BepInPlugin("net.kromarec.patch", "KromaRec-Patch", "0.7.0")]
+[BepInPlugin("net.kromarec.patch", "KromaRec-Patch", "0.7.1")]
 public class Plugin : BasePlugin
 {
     internal static new ManualLogSource Log;
@@ -23,12 +23,15 @@ public class Plugin : BasePlugin
     public static ConfigEntry<int> PhotonPort { get; private set; }
     public static ConfigEntry<bool> Debug { get; private set; }
     public static ConfigEntry<bool> DisableTelemetry { get; private set; }
-    internal static Uri Discovery { get; private set; }
+    internal static readonly PhotonTicketCache Tickets = new();
+    internal static ClientSettings Settings { get; private set; }
     internal static ConfigEntry<string> Region { get; private set; }
 
     public override void Load()
     {
         Log = base.Log;
+        if (System.IO.File.Exists(Config.ConfigFilePath))
+            ClientSettings.CheckUnique(System.IO.File.ReadLines(Config.ConfigFilePath));
 
         AppIdRT = Config.Bind("Photon", "App Id Realtime", "7a6eafd9-8a49-47bd-98da-c743525a3e72", "Photon Realtime App ID");
         AppIdVoice = Config.Bind("Photon", "App Id Voice", "", "Photon Voice App ID");
@@ -37,11 +40,11 @@ public class Plugin : BasePlugin
         PhotonHostname = Config.Bind("Advanced", "Photon NameServer", "127.0.0.1", "Custom Photon NameServer");
         PhotonPort = Config.Bind("Advanced", "Photon NameServer Port", 5058, "Custom Photon NameServer Port (if 0, it will be default)");
         ServerHostname = Config.Bind("Server", "RecNet NameServer Host", "https://ns.rec.test", "Host for the RecNet NameServer.");
-        Debug = Config.Bind("Advanced", "Debug", false, "Log discovery and telemetry hosts only.");
+        Debug = Config.Bind("Advanced", "Debug", false, "Log discovery, startup routes and telemetry hosts without payloads.");
         DisableTelemetry = Config.Bind("Analytics", "Disable Telemetry", true, "Best effort telemetry opt-out.");
         Region = Config.Bind("Photon", "Region", "eu", "Match the server region.");
         var local = Config.Bind("Server", "Allow Local HTTP", false, "Disposable local development only.");
-        Discovery = Origin.Parse(ServerHostname.Value, local.Value);
+        var discovery = Origin.Parse(ServerHostname.Value, local.Value);
         if (!Guid.TryParseExact(AppIdRT.Value, "D", out var id) || id == Guid.Empty ||
             string.IsNullOrWhiteSpace(Region.Value) ||
             (EnableAdvancedSettings.Value && (Uri.CheckHostName(PhotonHostname.Value) == UriHostNameType.Unknown ||
@@ -49,7 +52,11 @@ public class Plugin : BasePlugin
             throw new ArgumentException("Invalid Photon configuration.");
 
         Patches.UnityTelemetryPatch.Apply();
-        Harmony.CreateAndPatchAll(typeof(Plugin).Assembly);
+        Settings = new(discovery, PhotonHostname.Value, PhotonPort.Value == 0 ? 5058 : PhotonPort.Value,
+            Region.Value, AppIdRT.Value);
+        var harmony = Harmony.CreateAndPatchAll(typeof(Plugin).Assembly);
+        if (EnableAdvancedSettings.Value)
+            Patches.TicketAuth.Install(harmony);
         SceneManager.sceneLoaded += (Action<Scene, LoadSceneMode>)OnSceneLoaded;
     }
 

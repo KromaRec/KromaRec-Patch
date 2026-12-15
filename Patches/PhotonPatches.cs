@@ -18,19 +18,17 @@ public class PhotonPatches
     {
         if (__result != null)
         {
-            __result.AppIdRealtime = Plugin.AppIdRT.Value;
+            __result.AppIdRealtime = Plugin.Settings.AppId;
             __result.AppIdVoice = Plugin.AppIdVoice.Value;
             __result.AppIdChat = Plugin.AppIdChat.Value;
-            __result.FixedRegion = Plugin.Region.Value;
+            __result.FixedRegion = Plugin.Settings.Region;
             __result.UseNameServer = true;
             __result.Protocol = ConnectionProtocol.Udp;
 
             if (Plugin.EnableAdvancedSettings.Value)
             {
-                __result.Server = Plugin.PhotonHostname.Value;
-                __result.Port = Plugin.PhotonPort.Value == 0
-                    ? (ushort)5058
-                    : checked((ushort)Plugin.PhotonPort.Value);
+                __result.Server = Plugin.Settings.NameServer;
+                __result.Port = checked((ushort)Plugin.Settings.NamePort);
             }
         }
     }

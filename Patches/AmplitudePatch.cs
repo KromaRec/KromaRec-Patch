@@ -191,28 +191,10 @@ public static class AmplitudePatch
     // coroutine considers the batch delivered, and the client clears `pending_room_stats` — so nothing
     // accumulates and nothing retries. Failing the request instead would leave the batch queued and
     // re-attempted every session.
-    [HarmonyPatch(typeof(HTTPManager), "SendRequest", new Type[] { typeof(HTTPRequest) })]
+    [HarmonyPatch(typeof(HTTPManager), "SendRequestImpl", new Type[] { typeof(HTTPRequest) })]
     public static class BlockAnalyticsUploadPatch
     {
-        private static bool Prefix(HTTPRequest request, ref HTTPRequest __result)
-        {
-            // SendRequest returns the request it was handed; callers chain off it, so hand it back
-            // even though we never send it.
-            __result = request;
-
-            return !Drop(request);
-        }
-
-        // Second net, one layer down. Every SendRequest overload funnels into SendRequestImpl, and
-        // IL2CPP is free to inline the tiny SendRequest(HTTPRequest) body into its callers — a hook on
-        // it then never fires for those call sites (gotcha: a Harmony patch that loads clean can still
-        // never run). SendRequestImpl is the last managed-visible chokepoint before the connection, so
-        // anything that slipped past the hook above is caught here.
-        [HarmonyPatch(typeof(HTTPManager), "SendRequestImpl", new Type[] { typeof(HTTPRequest) })]
-        public static class ImplPatch
-        {
-            private static bool Prefix(HTTPRequest request) => !Drop(request);
-        }
+        private static bool Prefix(HTTPRequest request) => !Drop(request);
 
         // True when the request was blocked (caller should skip the original).
         private static bool Drop(HTTPRequest request)

@@ -2,8 +2,15 @@ using System;
 using System.IO;
 using System.Linq;
 using RecNetPlugin;
+using BestHTTP;
+using RecNetPlugin.Patches;
+using System.Reflection;
+using System.Text;
+using System.Text.Json;
 
-foreach (var name in new[]{"net.kromarec.patch.cfg","local-http.cfg"})
+if (args.Length != 0) { try { await Preflight.Run(args); } catch (Exception ex) { Console.Error.WriteLine($"FAIL {ex.GetBaseException().GetType().Name} {ex.GetBaseException().Message}"); Environment.ExitCode=1; } return; }
+
+foreach (var name in new[]{"net.kromarec.patch.cfg","local-http.cfg","https.cfg"})
 {
     var lines = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, name));
     string Get(string key) => lines.Single(x => x.StartsWith(key + " =")).Split('=', 2)[1].Trim();
@@ -25,4 +32,82 @@ foreach (var bad in new[]{"ftp://ns.rec.test", "http://example.org", "https://a@
 Origin.Parse("http://127.0.0.1:8080", true);
 Origin.Parse("http://[::1]:8080", true);
 Origin.Parse("https://example.org:8443", false);
-Console.WriteLine("PASS 2 profiles and 13 origin cases");
+Console.WriteLine("PASS 3 profiles and 13 origin cases");
+
+void Check(bool ok) { if (!ok) throw new Exception("Protocol assertion failed"); }
+const string app = "7a6eafd9-8a49-47bd-98da-c743525a3e72";
+var prefix = typeof(SendRequestPatch).GetMethod("Prefix", BindingFlags.NonPublic|BindingFlags.Static);
+void Send(HTTPRequest req) => prefix.Invoke(null, new object[]{req});
+HTTPRequest Discovery(OnRequestFinishedDelegate cb)
+{
+    var req = new HTTPRequest { Uri = new("https://ns.rec.net:9999/?test=a%2Fb"), Callback = cb };
+    Send(req);
+    Check(req.DisableCache && req.MaxRedirects == 0 && req.Uri.AbsoluteUri ==
+        Plugin.Settings.Discovery.GetLeftPart(UriPartial.Authority) + "/?test=a%2Fb");
+    return req;
+}
+foreach(var file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "maps"),"*.json"))
+{
+    var body = File.ReadAllText(file);
+    var api = JsonDocument.Parse(body).RootElement.GetProperty("API").GetString();
+    var ns = api.Replace("://api.", file.EndsWith("-3.json") ? "://start." : "://ns.");
+    var cfg = Plugin.Settings = new(new Uri(ns),"192.168.1.219",5058,"eu",app);
+    var response = new HTTPResponse { StatusCode=200, DataAsText=body };
+    int calls = 0;
+    var request = Discovery((req,res)=>{Check(ReferenceEquals(res,response));calls++;});
+    request.Callback(request,response);
+    request.Callback(request,response);
+    Check(calls == 1 && response.Decodes == 0);
+    foreach(var route in ServiceDirectory.Startup)
+    {
+        var r = new HTTPRequest { Uri = new(api+route), MethodType = route.Contains("gamesight") ? HTTPMethods.Post : HTTPMethods.Get };
+        Send(r);
+        Check(r.Uri.AbsoluteUri == api+route && r.Callback == null);
+    }
+    foreach(string bad in new[]{body.Replace(api,"https://wrong.invalid"),body.Replace(api,api+"/path"),
+        body.Replace(api,api+"/../"),body.Replace(api,api.StartsWith("https")?api.Replace("https:","http:"):api.Replace("http:","https:")),
+        body.Replace("\"API\"","\"api\""),"{\"API\":\""+api+"\","+body[1..], "{}"})
+        Check(ServiceDirectory.ReadBytes(Encoding.UTF8.GetBytes(bad),cfg)==null);
+    var stale=Discovery((_,res)=>Check(res==null));
+    var active=Discovery((_,res)=>Check(res!=null));
+    active.Callback(active,response);
+    stale.Callback(stale,response);
+    string Encode(object v)=> Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(v)).TrimEnd('=').Replace('+','-').Replace('/','_');
+    long now=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+    var token=Encode(new{alg="HS256"})+"."+Encode(new System.Collections.Generic.Dictionary<string,object>{
+        ["aud"]=app,["sub"]="23",["exp"]=now+90,["rn.env"]="prod",["kromarec_use"]="photon-realtime"})+".fixture";
+    var reply=new HTTPResponse{StatusCode=200,DataAsText=JsonSerializer.Serialize(new{success=true,
+        value=new{photonRealtimeAppId=app,photonRegion="eu",photonAuthToken=token}})};
+    var match=api.Replace("://api.","://match.");
+    var info=new HTTPRequest{Uri=new(match+PhotonTicketCache.ConnectionInfo)};
+    Send(info); info.Callback(info,reply);
+    Check(Plugin.Tickets.Get(now)?.Parameter216=="token="+token);
+    var auth=typeof(TicketAuth).GetMethod("BeforeAuthenticate",BindingFlags.Static|BindingFlags.NonPublic);
+    var peer=new GICDPFOMCGN{ServerAddress="192.168.1.219:5058"};
+    object[] args2={peer,app,null,false};
+    Check(!(bool)auth.Invoke(null,args2));
+    peer.IsEncryptionAvailable=true;
+    Check((bool)auth.Invoke(null,args2) && ((LCBFGLBDFHG)args2[2]).Parameters=="token="+token);
+    var logout=new HTTPRequest{Uri=new(match+"/player/logout"),MethodType=HTTPMethods.Post};
+    Send(logout); Check(Plugin.Tickets.Get(now)==null); logout.Callback(logout,null);
+    var fail=Discovery((_,res)=>throw new ApplicationException());
+    try {fail.Callback(fail,response);throw new Exception();}catch(ApplicationException){}
+    info=new HTTPRequest{Uri=new(match+PhotonTicketCache.ConnectionInfo)};
+    Send(info);Check(info.Callback==null);
+}
+Console.WriteLine("PASS backend directories, managed callback ordering, invalid origins, simulated Photon argument and logout");
+
+Il2CppInterop.Runtime.DelegateSupport.FailConversion = true;
+try { Discovery(null); throw new Exception("Conversion failure ignored"); }
+catch(TargetInvocationException ex) when (ex.InnerException is InvalidOperationException) {}
+Il2CppInterop.Runtime.DelegateSupport.FailConversion = false;
+Il2CppSystem.Uri.RejectApiHttp=true;
+Plugin.Settings = new(new Uri("http://ns.rec.test:8080"),"192.168.1.219",5058,"eu",app);
+var localBody=File.ReadAllText(Directory.GetFiles(Path.Combine(AppContext.BaseDirectory,"maps"),"minimal-local*.json").Single());
+localBody=System.Text.RegularExpressions.Regex.Replace(localBody, @":\d+",":8080");
+var badUri=Discovery((_,res)=>Check(res==null));
+badUri.Callback(badUri,new HTTPResponse{StatusCode=200,DataAsText=localBody});
+Il2CppSystem.Uri.RejectApiHttp=false;
+var missing=new HTTPRequest{Uri=new("http://match.rec.test:8080/player/connection-info")};
+Send(missing);Check(missing.Callback==null);
+Console.WriteLine("PASS failed callback installation and rejected URI prevent ticket capture");

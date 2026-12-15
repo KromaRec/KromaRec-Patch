@@ -2,6 +2,8 @@
   <PropertyGroup><TargetFramework>net6.0</TargetFramework><OutputType>Exe</OutputType></PropertyGroup>
   <ItemGroup>
     <Compile Include="../Origin.cs" />
+    <Compile Include="../Integration/*.cs;../Patches/SendRequestPatch.cs;../Patches/TicketAuth.cs" />
+    <None Include="maps/*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../config/*.cfg" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
   </ItemGroup>
 </Project>
