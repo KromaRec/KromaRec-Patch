@@ -24,7 +24,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Build failed. Check the game version and generated interop.' }
     $dll = Join-Path $PSScriptRoot 'bin/Release/net6.0/KromaRec-Patch.dll'
     $result = [Reflection.AssemblyName]::GetAssemblyName($dll)
-    if ($result.Name -ne 'KromaRec-Patch' -or $result.Version.ToString(3) -ne '0.7.1') { throw 'Unexpected build output.' }
+    if ($result.Name -ne 'KromaRec-Patch' -or $result.Version.ToString(3) -ne '0.7.2') { throw 'Unexpected build output.' }
     Get-FileHash -LiteralPath $dll -Algorithm SHA256 | Format-List
 } finally {
     Pop-Location

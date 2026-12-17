@@ -1,3 +1,10 @@
+# 0.7.2 · 2026-12-17
+
+- Add opt-in, bounded observation of the three supplied native URI entry points and callback timing. Add a filtered PowerShell evidence reader.
+- Reject non-contract service origins ending in slash or empty port. Include the validated DataCollection alias in telemetry protection.
+- Set all three profiles to the requested LAN Photon address and preserve EU. Document trusted HTTPS pairing and the native test matrix.
+- Preserve the successful 0.7.1 discovery path. Native notebook resolution remains pending.
+
 # 0.7.1 · 2026-12-14
 
 - Preserve the original plugin shape and configuration keys. Resolve discovery from the explicit authority, disable cache and automatic redirects for discovery and Match connection information, and check the returned directory before callback delivery.

@@ -54,12 +54,14 @@ namespace Il2CppSystem {
     }
 }
 #if !LOADER_API_CHECK
+#if !REAL_HARMONY
 namespace HarmonyLib {
     internal class HarmonyPatch : Attribute { public HarmonyPatch(Type t, string n, params Type[] args) {} }
     internal class HarmonyPostfix : Attribute {}
     internal class HarmonyMethod { public HarmonyMethod(Type type, string name) {} }
-    internal class Harmony { public void Patch(MethodInfo target, HarmonyMethod prefix) {} }
+    internal class Harmony { public Harmony(string id) {} public void UnpatchSelf() {} public void Patch(MethodBase target, HarmonyMethod prefix, HarmonyMethod postfix=null) {} }
 }
+#endif
 namespace Il2CppInterop.Runtime {
     internal class DelegateSupport {
         public static bool FailConversion;

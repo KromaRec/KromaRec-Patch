@@ -1,6 +1,8 @@
-# KromaRec-Patch 0.7.1
+# KromaRec-Patch 0.7.2
 
-Windows x64 source candidate for Rec Room 20230414, BepInEx 6 IL2CPP, KromaRec 0.10.9 and Luxon 1.5. Native startup remains unverified. Read ROOT-CAUSE-ANALYSIS.md and verification-0.7.1.md before deploying. LICENSE, NOTICES and LICENSE-KromaRec preserve the original attributions.
+Windows x64 source candidate for Rec Room 20230414, BepInEx 6 IL2CPP, KromaRec 0.10.9 and Luxon 1.5. Native startup remains unverified. Read NATIVE-TESTING.md, ROOT-CAUSE-ANALYSIS.md and verification-0.7.2.md before deploying. LICENSE, NOTICES and LICENSE-KromaRec preserve the original attributions.
+
+0.7.2 preserves the 0.7.1 discovery callback. The optional [Advanced] setting Trace RecNet URI defaults to false. It observes the three confirmed request entry points without modifying arguments. The cause of notebook is still open. No production binary is included.
 
 ## Windows build
 
@@ -18,7 +20,7 @@ Add -InspectRecNet to the last command to record proxy method signatures in recn
 
 | File in config | Discovery | Luxon UDP | Use |
 | --- | --- | --- | --- |
-| net.kromarec.patch.cfg | https://ns.rec.test | 127.0.0.1:5058 | Both processes on client PC, debug off |
+| net.kromarec.patch.cfg | https://ns.rec.test | 192.168.1.219:5058 | LAN default, debug off |
 | https.cfg | https://ns.rec.test | 192.168.1.219:5058 | LAN with trusted TLS |
 | local-http.cfg | http://ns.rec.test:8080 | 192.168.1.219:5058 | Isolated development only |
 
@@ -37,7 +39,7 @@ For isolated HTTP set the variable to .\config\local-http.cfg. The live check se
 
 1. Back up the current DLL and configuration outside BepInEx. Remove earlier redirect plugins from the active plugins directory. The old 0.6 installer uses another schema.
 2. Copy bin/Release/net6.0/KromaRec-Patch.dll to BepInEx/plugins. Copy the checked profile to BepInEx/config/net.kromarec.patch.cfg. Keep one definition per setting. Restart after edits.
-3. Start through the supported platform. Confirm 0.7.1 loaded without Harmony errors and the correct discovery destination appears with debug enabled. Stop before login if routing is unexpected.
+3. Start through the supported platform. Confirm 0.7.2 loaded without Harmony errors and the correct discovery destination appears with debug enabled. Stop before login if routing is unexpected.
 4. Check for directory acceptance, callback return and the three dispatch lines. Confirm the corresponding requests in KromaRec with KROMAREC_TRACE_STARTUP=true. A logged URI check alone cannot prove native construction.
 5. Check normal account login, Match ticket acceptance, NameServer admission, Master and Game handoff, two-player join, bidirectional state, leave and rejoin. Never share raw response bodies, headers or tickets.
 6. Roll back by closing the game and restoring the previous DLL and configuration together.

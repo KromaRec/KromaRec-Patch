@@ -1,0 +1,7 @@
+# Merge this site into the Caddy configuration on the LAN server.
+# Use the existing trusted local CA. Do not copy its private key to clients.
+rec.test, *.rec.test {
+    bind 192.168.1.219
+    tls internal
+    reverse_proxy 127.0.0.1:8080
+}

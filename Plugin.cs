@@ -9,7 +9,7 @@ using UnityEngine.SceneManagement;
 
 namespace RecNetPlugin;
 
-[BepInPlugin("net.kromarec.patch", "KromaRec-Patch", "0.7.1")]
+[BepInPlugin("net.kromarec.patch", "KromaRec-Patch", "0.7.2")]
 public class Plugin : BasePlugin
 {
     internal static new ManualLogSource Log;
@@ -55,6 +55,8 @@ public class Plugin : BasePlugin
         Settings = new(discovery, PhotonHostname.Value, PhotonPort.Value == 0 ? 5058 : PhotonPort.Value,
             Region.Value, AppIdRT.Value);
         var harmony = Harmony.CreateAndPatchAll(typeof(Plugin).Assembly);
+        if (Config.Bind("Advanced", "Trace RecNet URI", false, "Trace redacted 20230414 constructor inputs for one startup.").Value)
+            Patches.NativeUriTrace.Install();
         if (EnableAdvancedSettings.Value)
             Patches.TicketAuth.Install(harmony);
         SceneManager.sceneLoaded += (Action<Scene, LoadSceneMode>)OnSceneLoaded;

@@ -16,7 +16,7 @@ foreach (var name in new[]{"net.kromarec.patch.cfg","local-http.cfg","https.cfg"
     string Get(string key) => lines.Single(x => x.StartsWith(key + " =")).Split('=', 2)[1].Trim();
     bool local = bool.Parse(Get("Allow Local HTTP"));
     var uri = Origin.Parse(Get("RecNet NameServer Host"), local);
-    if (uri.Host != "ns.rec.test" || local != (name == "local-http.cfg") ||
+    if (Get("Photon NameServer") != "192.168.1.219" || Get("Trace RecNet URI") != "false" || uri.Host != "ns.rec.test" || local != (name == "local-http.cfg") ||
         uri.Port != (local ? 8080 : 443) || Get("Region") != "eu" ||
         Get("Photon NameServer Port") != "5058" || Get("App Id Realtime") != "7a6eafd9-8a49-47bd-98da-c743525a3e72")
         throw new Exception(name);
@@ -52,6 +52,10 @@ foreach(var file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "m
     var api = JsonDocument.Parse(body).RootElement.GetProperty("API").GetString();
     var ns = api.Replace("://api.", file.EndsWith("-3.json") ? "://start." : "://ns.");
     var cfg = Plugin.Settings = new(new Uri(ns),"192.168.1.219",5058,"eu",app);
+    var alias=ServiceDirectory.ReadBytes(Encoding.UTF8.GetBytes(body.Replace("://datacollection.","://metrics.")),cfg);
+    Check(alias!=null);
+    Check(body.Contains("DataCollection") ? alias.Collector.Host.StartsWith("metrics.") : alias.Collector==null);
+    Check(ServiceDirectory.ReadBytes(Encoding.UTF8.GetBytes(body.Replace(api,api+":")),cfg)==null);
     var response = new HTTPResponse { StatusCode=200, DataAsText=body };
     int calls = 0;
     var request = Discovery((req,res)=>{Check(ReferenceEquals(res,response));calls++;});
@@ -64,7 +68,7 @@ foreach(var file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "m
         Send(r);
         Check(r.Uri.AbsoluteUri == api+route && r.Callback == null);
     }
-    foreach(string bad in new[]{body.Replace(api,"https://wrong.invalid"),body.Replace(api,api+"/path"),
+    foreach(string bad in new[]{body.Replace(api,"https://wrong.invalid"),body.Replace(api,api+"/path"),body.Replace(api,api+"/"),
         body.Replace(api,api+"/../"),body.Replace(api,api.StartsWith("https")?api.Replace("https:","http:"):api.Replace("http:","https:")),
         body.Replace("\"API\"","\"api\""),"{\"API\":\""+api+"\","+body[1..], "{}"})
         Check(ServiceDirectory.ReadBytes(Encoding.UTF8.GetBytes(bad),cfg)==null);
@@ -111,3 +115,42 @@ Il2CppSystem.Uri.RejectApiHttp=false;
 var missing=new HTTPRequest{Uri=new("http://match.rec.test:8080/player/connection-info")};
 Send(missing);Check(missing.Callback==null);
 Console.WriteLine("PASS failed callback installation and rejected URI prevent ticket capture");
+
+var targets=NativeUriTrace.Resolve(typeof(CDMLNBEJKKH).Assembly);
+Check(targets.Length==3 && targets.Count(t=>t.IsConstructor)==2 && targets.All(t=>t.GetParameters().Length==3));
+try { NativeUriTrace.Resolve(typeof(string).Assembly);throw new Exception("Missing type accepted"); }
+catch(TypeLoadException){}
+var expected=new ServiceDirectory(new("https://auth.rec.test"),new("https://match.rec.test"),new("https://api.rec.test"),new("https://datacollection.rec.test"));
+foreach(var input in new[]{"https://private:secret@api.rec.test/api/config/v1/amplitude?token=secret#private",
+    "https://private.invalid/secret","secret/path?subject=private","custom://secret/path",
+    "http://api.rec.test:8080/api/api/gameconfigs/v1/all","/data/event"})
+{
+    var report=NativeUriTrace.Describe(new(input),expected);
+    Check(!report.Contains("private") && !report.Contains("secret") && !report.Contains("token"));
+}
+Check(NativeUriTrace.Describe(null,expected)=="input=null");
+Check(NativeUriTrace.Describe(new("api/gamesight/event"),expected).Contains("absolute=False"));
+Check(NativeUriTrace.Describe(new("https://api.rec.test/api/config/v1/amplitude"),expected).Contains("originMatch=yes"));
+Check(NativeUriTrace.Describe(new("https://api.rec.test:8080/api/gameconfigs/v1/all"),expected).Contains("originMatch=no"));
+Check(NativeUriTrace.Describe(new("https://api.rec.test/api/api/gameconfigs/v1/all"),expected).Contains("path=duplicate"));
+Check(NativeUriTrace.Describe(new("https://datacollection.rec.test/data/event"),expected).Contains("originMatch=yes"));
+Console.WriteLine("PASS signature selection, field redaction, relative URI, duplicate paths and wrong ports");
+#if REAL_HARMONY
+var writer = new StringWriter();
+var stdout = Console.Out;
+Console.SetOut(writer);
+NativeUriTrace.Install();
+var sample=new Il2CppSystem.Uri("https://api.rec.test/api/gamesight/event?token=private");
+Check(ReferenceEquals(sample,CDMLNBEJKKH.GPGHDDABLEF(sample,HTTPMethods.Post,null).Value.Input));
+Console.SetOut(stdout);
+var events=writer.ToString();
+Check(!events.Contains("private") && !events.Contains("token"));
+var pos=-1;
+foreach(string fragment in new[]{"installed targets=3","enter=factory","enter=CD-ctor","enter=FA-ctor","return=3","return=2","return=1"})
+{
+    pos=events.IndexOf(fragment,pos+1,StringComparison.Ordinal);
+    Check(pos>=0);
+}
+Console.Write(events);
+Console.WriteLine("PASS real HarmonyX on simulated declarations");
+#endif

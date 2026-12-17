@@ -12,3 +12,9 @@ Foundation is the verified 0.7.0 package derived from [RecFlare Patch 68f42eb](h
 | Exclusions | No older launcher, installer, fixed hosts-file requirements, general request constructor hooks, global TLS changes, device overrides, platform bypasses or duplicate routing hooks. |
 
 The [RecFlare directory](https://github.com/recflare/server/blob/86bdd02063629677f120916d5d419440e0aeee71/apps/ns/src/endpoints.ts) is represented by the backend package's pinned reference fixture. The backend suite compares its decoded object with the 36-name HTTPS response. Live captures under tests/maps cover 0.10.9 variants. Ports in local fixture filenames refer to the unused external HTTPS setting. The actual HTTP ports are in the JSON values.
+
+## 0.7.2 delta from 0.7.1
+
+The original RecFlare patch swaps the discovery host in an IL2CPP UriBuilder. Its server advertises HTTPS origins. The hybrid fork keeps the explicit configured authority and existing BestHTTP dispatch. The KromaRec 0.10.9 DISCOVERY-PROTOCOL.md and RECNET-COMPATIBILITY.md contracts remain the basis for validation. Neither the backend nor its 33/36 service formats changed.
+
+The new optional observer resolves only the three supplied signatures from RecNet.Runtime and leaves the original arguments, return values and exceptions alone. Registration uses a separate Harmony owner. No constructor rewriting or additional HTTP dispatch hook was added. The upstream TLS, device, platform and signature overrides remain excluded. Account and Luxon source files are unchanged.

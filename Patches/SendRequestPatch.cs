@@ -12,6 +12,7 @@ internal static class SendRequestPatch
 {
     private static readonly object Gate = new();
     private static ServiceDirectory directory;
+    internal static ServiceDirectory Current => Volatile.Read(ref directory);
     private static long epoch;
     private static int changing;
     private enum Kind { Discovery, Ticket, Account }
@@ -111,7 +112,9 @@ internal static class SendRequestPatch
                         Plugin.Log.LogWarning("Rejected stale or invalid discovery. Check service hosts, scheme and public port.");
                     try
                     {
+                        if (kind == Kind.Discovery) NativeUriTrace.Callback(forward ? "forward" : "reject", generation);
                         original?.Invoke(req, forward ? resp : null);
+                        if (kind == Kind.Discovery) NativeUriTrace.Callback("returned", generation);
                     }
                     catch
                     {

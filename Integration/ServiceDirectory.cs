@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace RecNetPlugin;
 
-internal sealed record ServiceDirectory(Uri Auth, Uri Match, Uri Api)
+internal sealed record ServiceDirectory(Uri Auth, Uri Match, Uri Api, Uri Collector = null)
 {
     internal const int MaxBytes = 131072;
     private static readonly string[] Required =
@@ -26,7 +26,9 @@ internal sealed record ServiceDirectory(Uri Auth, Uri Match, Uri Api)
             foreach (var item in json.RootElement.EnumerateObject())
             {
                 if (Array.IndexOf(Required,item.Name) < 0 && Array.IndexOf(Optional,item.Name) < 0) return null;
-                var origin = Origin.Parse(item.Value.GetString(), settings.LocalHttp);
+                var raw = item.Value.GetString();
+                if (raw == null || raw.EndsWith("/") || raw.EndsWith(":")) return null;
+                var origin = Origin.Parse(raw, settings.LocalHttp);
                 if (origin.Scheme != ns.Scheme || origin.Port != ns.Port ||
                     origin.HostNameType != UriHostNameType.Dns || !map.TryAdd(item.Name, origin)) return null;
                 if (item.Name != "Moderation" && !hosts.Add(origin.IdnHost)) return null;
@@ -40,7 +42,8 @@ internal sealed record ServiceDirectory(Uri Auth, Uri Match, Uri Api)
             var domain = api.Substring(dot + 1);
             if (!domain.Contains('.') || (ns.IdnHost != domain && !Under(ns.IdnHost, domain))) return null;
             foreach (var entry in map.Values) if (!Under(entry.IdnHost, domain)) return null;
-            return new(map["Auth"], map["Matchmaking"], map["API"]);
+            map.TryGetValue("DataCollection", out var collector);
+            return new(map["Auth"], map["Matchmaking"], map["API"], collector);
         }
         catch (Exception e) when (e is ArgumentException or JsonException or InvalidOperationException or FormatException)
         { return null; }

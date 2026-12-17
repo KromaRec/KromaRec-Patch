@@ -1,8 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup Condition="Exists('$(HarmonyCore)/0Harmony.dll')">
+    <DefineConstants>$(DefineConstants);REAL_HARMONY</DefineConstants>
+    <AssemblyName>RecNet.Runtime</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('$(HarmonyCore)/0Harmony.dll')">
+    <Reference Include="$(HarmonyCore)/0Harmony.dll;$(HarmonyCore)/Mono*.dll" />
+  </ItemGroup>
   <PropertyGroup><TargetFramework>net6.0</TargetFramework><OutputType>Exe</OutputType></PropertyGroup>
   <ItemGroup>
     <Compile Include="../Origin.cs" />
-    <Compile Include="../Integration/*.cs;../Patches/SendRequestPatch.cs;../Patches/TicketAuth.cs" />
+    <Compile Include="../Integration/*.cs;../Patches/SendRequestPatch.cs;../Patches/TicketAuth.cs;../Patches/NativeUriTrace.cs" />
     <None Include="maps/*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../config/*.cfg" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
   </ItemGroup>

@@ -1,0 +1,26 @@
+Compared with KromaRec-Patch 0.7.1
+ADD  MODIFIED-FILES.txt
+ADD  NATIVE-TESTING.md
+ADD  Patches/NativeUriTrace.cs
+ADD  config/Caddyfile.lan.example
+ADD  scripts/Read-RecNetTrace.ps1
+ADD  tests/RequestFixtures.cs
+ADD  verification-0.7.2.md
+MOD  CHANGELOG.md
+MOD  Integration/ServiceDirectory.cs
+MOD  KromaRec-Patch.csproj
+MOD  Patches/AmplitudePatch.cs
+MOD  Patches/SendRequestPatch.cs
+MOD  Plugin.cs
+MOD  README.md
+MOD  RECFLARE-COMPARISON.md
+MOD  ROOT-CAUSE-ANALYSIS.md
+MOD  SHA256SUMS
+MOD  build.ps1
+MOD  config/backend-pairing.md
+MOD  config/https.cfg
+MOD  config/local-http.cfg
+MOD  config/net.kromarec.patch.cfg
+MOD  tests/Checks.csproj
+MOD  tests/HookFixtures.cs
+MOD  tests/Program.cs

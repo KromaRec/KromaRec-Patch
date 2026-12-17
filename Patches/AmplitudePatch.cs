@@ -178,6 +178,7 @@ public static class AmplitudePatch
 
         return IsAmplitudeHost(host)
                || IsCollectorHost(host)
+               || string.Equals(host, SendRequestPatch.Current?.Collector?.Host, StringComparison.OrdinalIgnoreCase)
                || IsUnderAnyDomain(host, BacktraceDomains)
                || UnityTelemetryHosts.Any(h => host.Equals(h, StringComparison.OrdinalIgnoreCase));
     }
