@@ -17,6 +17,16 @@ internal static class SendRequestPatch
     private static int changing;
     private enum Kind { Discovery, Ticket, Account }
 
+    private static long BeginDiscovery()
+    {
+        lock (Gate)
+        {
+            directory = null;
+            Plugin.Tickets.Invalidate();
+            return ++epoch;
+        }
+    }
+
     private static void Prefix(HTTPRequest __0)
     {
         var address = __0?.Uri;
@@ -25,8 +35,11 @@ internal static class SendRequestPatch
             !Uri.TryCreate(address.AbsoluteUri, UriKind.Absolute, out var uri)) return;
         var settings = Plugin.Settings;
         bool get = __0.MethodType == HTTPMethods.Get;
+        long started = 0;
         if (get && settings.RewriteDiscovery(uri) is string target)
         {
+            // Close admission before native construction, including a failed conversion.
+            if (uri.AbsolutePath == "/") started = BeginDiscovery();
             // Build once from the configured authority. Do not inherit a previous port.
             var result = new Il2CppSystem.Uri(target);
             if (!ClientSettings.SameOrigin(new Uri(result.AbsoluteUri), settings.Discovery))
@@ -41,9 +54,7 @@ internal static class SendRequestPatch
         {
             if (get && uri.AbsolutePath == "/" && ClientSettings.SameOrigin(uri, settings.Discovery))
             {
-                directory = null;
-                Plugin.Tickets.Invalidate();
-                generation = ++epoch;
+                generation = started == 0 ? BeginDiscovery() : started;
                 kind = Kind.Discovery;
             }
             else if (directory == null) return;
@@ -90,14 +101,20 @@ internal static class SendRequestPatch
                         }
                         else if (resp?.StatusCode != 200)
                         {
-                            forward |= resp == null || resp.StatusCode is >= 400 and <= 599;
-                            Plugin.Log.LogWarning($"{kind} failed, HTTP status {resp?.StatusCode ?? 0}.");
+                            // Transport failures and HTTP errors belong to the game's own handler.
+                            // Preserve even a non-null status-zero response, without accepting it.
+                            int status = resp?.StatusCode ?? 0;
+                            forward |= status <= 0 || status is >= 400 and <= 599;
+                            if (status <= 0)
+                                Plugin.Log.LogWarning($"{kind} failed before HTTP ({uri.Scheme} port {uri.Port}). Check the first native transport exception.");
+                            else
+                                Plugin.Log.LogWarning($"{kind} failed, HTTP status {status}.");
                         }
                         else if (kind == Kind.Discovery)
                         {
-                            forward = Accept(resp, generation, settings);
+                            forward = original != null && SameRequest(req, uri) && Accept(resp, generation, settings);
                         }
-                        else if (resp.Data is { Length: > 0 and <= PhotonTicketCache.MaxBytes })
+                        else if (SameRequest(req, uri) && resp.Data is { Length: > 0 and <= PhotonTicketCache.MaxBytes })
                         {
                             bool accepted = Plugin.Tickets.Complete(generation, resp.DataAsText, settings,
                                 DateTimeOffset.UtcNow.ToUnixTimeSeconds());
@@ -109,12 +126,10 @@ internal static class SendRequestPatch
                         Plugin.Log.LogWarning($"{kind} validation failed ({e.GetType().Name}).");
                     }
                     if (kind == Kind.Discovery && !forward)
-                        Plugin.Log.LogWarning("Rejected stale or invalid discovery. Check service hosts, scheme and public port.");
+                        Plugin.Log.LogWarning("Discovery rejected. Check generation, callback, service directory and original request.");
                     try
                     {
-                        if (kind == Kind.Discovery) NativeUriTrace.Callback(forward ? "forward" : "reject", generation);
                         original?.Invoke(req, forward ? resp : null);
-                        if (kind == Kind.Discovery) NativeUriTrace.Callback("returned", generation);
                     }
                     catch
                     {
@@ -144,6 +159,14 @@ internal static class SendRequestPatch
             }
             throw;
         }
+    }
+
+    private static bool SameRequest(HTTPRequest request, Uri expected)
+    {
+        var address = request?.Uri;
+        return address != null && address.IsAbsoluteUri &&
+            Uri.TryCreate(address.AbsoluteUri, UriKind.Absolute, out var actual) &&
+            ClientSettings.SameOrigin(actual, expected) && actual.PathAndQuery == expected.PathAndQuery;
     }
 
     private static bool Accept(HTTPResponse response, long generation, ClientSettings settings)

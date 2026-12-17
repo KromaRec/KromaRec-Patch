@@ -3,6 +3,10 @@
 param([Parameter(Mandatory)][string]$InteropPath)
 $ErrorActionPreference = 'Stop'
 $targets = [ordered]@{
+    'Org.BouncyCastle.Crypto.Tls.LegacyTlsAuthentication' = @('NotifyServerCertificate')
+    'BestHTTP.SecureProtocol.Org.BouncyCastle.Crypto.Tls.LegacyTlsAuthentication' = @('NotifyServerCertificate')
+    'BestHTTP.HTTPManager' = @('get_DefaultCertificateVerifyer','get_DefaultCertificateVerifier','get_UseAlternateSSLDefault','get_DefaultServerCertificateValidator')
+    'BestHTTP.HTTPRequest' = @('get_CustomCertificateVerifyer','get_CustomCertificateVerifier','get_UseAlternateSSL','get_CustomServerCertificateValidator')
     'CDMLNBEJKKH' = @('.ctor','GPGHDDABLEF')
     'FACHPIFDBPF' = @('.ctor')
     'NDFLHBFOIGB' = @('CEKNNIFPOPG')
@@ -13,7 +17,7 @@ $targets = [ordered]@{
 $found = @{}
 'Generated wrapper declarations only. Overloads do not establish native call arguments.'
 foreach ($file in Get-ChildItem -LiteralPath $InteropPath -Filter '*.dll' -File |
-         Where-Object { $_.BaseName -match '^(Assembly-CSharp|RecRoom|RecNet|BestHTTP)' }) {
+         Where-Object { $_.BaseName -match '^(Assembly-CSharp|RecRoom|RecNet|BestHTTP|BouncyCastle)' }) {
     $assembly = $null
     try {
         $assembly = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($file.FullName)

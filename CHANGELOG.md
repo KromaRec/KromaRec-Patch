@@ -1,3 +1,10 @@
+# 0.7.3 · 2026-12-17
+
+- Remove both constructor probes and the factory detour. Keep static signature inspection and filtered log labels.
+- Preserve original transport failures, invalidate old admission sooner and verify completion origin before accepting a directory or credential.
+- Add strict managed TLS tests, read-only Windows root lookup, public HTTPS and Tunnel templates, and Windows build diagnostics. All debug settings default to off.
+- Native HTTPS, notebook and summer require Windows verification. No change to native trust, platform checks, backend or Photon protocol.
+
 # 0.7.2 · 2026-12-17
 
 - Add opt-in, bounded observation of the three supplied native URI entry points and callback timing. Add a filtered PowerShell evidence reader.

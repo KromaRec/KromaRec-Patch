@@ -1,0 +1,6 @@
+# Substitute your domain and actual certificate paths. Use a publicly trusted
+# certificate covering the apex and wildcard. Renew externally and reload Caddy.
+example.org, *.example.org {
+    tls /etc/caddy/kromarec/fullchain.pem /etc/caddy/kromarec/privkey.pem
+    reverse_proxy 127.0.0.1:8080
+}

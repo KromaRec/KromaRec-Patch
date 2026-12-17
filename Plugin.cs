@@ -9,7 +9,7 @@ using UnityEngine.SceneManagement;
 
 namespace RecNetPlugin;
 
-[BepInPlugin("net.kromarec.patch", "KromaRec-Patch", "0.7.2")]
+[BepInPlugin("net.kromarec.patch", "KromaRec-Patch", "0.7.3")]
 public class Plugin : BasePlugin
 {
     internal static new ManualLogSource Log;
@@ -45,6 +45,7 @@ public class Plugin : BasePlugin
         Region = Config.Bind("Photon", "Region", "eu", "Match the server region.");
         var local = Config.Bind("Server", "Allow Local HTTP", false, "Disposable local development only.");
         var discovery = Origin.Parse(ServerHostname.Value, local.Value);
+        if (discovery.IdnHost == "ns.example.org") throw new ArgumentException("Set your actual discovery hostname.");
         if (!Guid.TryParseExact(AppIdRT.Value, "D", out var id) || id == Guid.Empty ||
             string.IsNullOrWhiteSpace(Region.Value) ||
             (EnableAdvancedSettings.Value && (Uri.CheckHostName(PhotonHostname.Value) == UriHostNameType.Unknown ||
@@ -55,11 +56,10 @@ public class Plugin : BasePlugin
         Settings = new(discovery, PhotonHostname.Value, PhotonPort.Value == 0 ? 5058 : PhotonPort.Value,
             Region.Value, AppIdRT.Value);
         var harmony = Harmony.CreateAndPatchAll(typeof(Plugin).Assembly);
-        if (Config.Bind("Advanced", "Trace RecNet URI", false, "Trace redacted 20230414 constructor inputs for one startup.").Value)
-            Patches.NativeUriTrace.Install();
         if (EnableAdvancedSettings.Value)
             Patches.TicketAuth.Install(harmony);
         SceneManager.sceneLoaded += (Action<Scene, LoadSceneMode>)OnSceneLoaded;
+        Log.LogInfo("RecNet constructor and factory hooks disabled. Native TLS unchanged.");
     }
 
     private void OnSceneLoaded(Scene scene, LoadSceneMode mode)

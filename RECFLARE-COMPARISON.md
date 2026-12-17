@@ -17,4 +17,10 @@ The [RecFlare directory](https://github.com/recflare/server/blob/86bdd0206362967
 
 The original RecFlare patch swaps the discovery host in an IL2CPP UriBuilder. Its server advertises HTTPS origins. The hybrid fork keeps the explicit configured authority and existing BestHTTP dispatch. The KromaRec 0.10.9 DISCOVERY-PROTOCOL.md and RECNET-COMPATIBILITY.md contracts remain the basis for validation. Neither the backend nor its 33/36 service formats changed.
 
-The new optional observer resolves only the three supplied signatures from RecNet.Runtime and leaves the original arguments, return values and exceptions alone. Registration uses a separate Harmony owner. No constructor rewriting or additional HTTP dispatch hook was added. The upstream TLS, device, platform and signature overrides remain excluded. Account and Luxon source files are unchanged.
+0.7.2 attempted to observe two constructors and a factory. Native reports supersede the earlier managed test assumptions about exception safety.
+
+## 0.7.3
+
+The exact [cdfdf36 baseline](https://github.com/KromaRec/KromaRec-Patch/commit/cdfdf36985cc6383715db9b157fa03a7533a9b78) was checked against its GitHub SHA256SUMS. The three observers were removed, including their installation code. Static declaration inventory remains available. No game TLS callback is installed. The original RecFlare [TLS patch](https://github.com/recflare/patch/blob/68f42eb6614e4fa788603bc0dd8124527c382e30/Patches/DisableTLSPinning.cs) prevents execution of the certificate handler. It is intentionally excluded. The standalone preflight runs outside the game.
+
+Existing valid discovery routing and callback order, Photon bindings, cache and SDK query encoder remain. Admission now closes before conversion and checks completion identity before accepting discovery or a Match credential. Account and Luxon source files remain unchanged. The installer targets 0.6.0 and is optional. No changes were made to KromaRec 0.10.9 or the installer.

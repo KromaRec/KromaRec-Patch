@@ -1,15 +1,20 @@
-Compared with KromaRec-Patch 0.7.1
-ADD  MODIFIED-FILES.txt
-ADD  NATIVE-TESTING.md
-ADD  Patches/NativeUriTrace.cs
-ADD  config/Caddyfile.lan.example
-ADD  scripts/Read-RecNetTrace.ps1
-ADD  tests/RequestFixtures.cs
-ADD  verification-0.7.2.md
+Compared with cdfdf36985cc6383715db9b157fa03a7533a9b78 (0.7.2)
+ADD  DEVELOPMENT-HANDOFF.md
+ADD  TLS-COMPATIBILITY.md
+ADD  config/Caddyfile.public.example
+ADD  config/cloudflared.yml.example
+ADD  config/public-https.cfg
+ADD  scripts/Get-TrustedRoot.ps1
+ADD  tests/Benchmark.cs
+ADD  tests/TlsReport.cs
+ADD  tests/https_matrix.py
+ADD  verification-0.7.3.md
+DEL  Patches/NativeUriTrace.cs
+DEL  tests/RequestFixtures.cs
 MOD  CHANGELOG.md
-MOD  Integration/ServiceDirectory.cs
 MOD  KromaRec-Patch.csproj
-MOD  Patches/AmplitudePatch.cs
+MOD  MODIFIED-FILES.txt
+MOD  NATIVE-TESTING.md
 MOD  Patches/SendRequestPatch.cs
 MOD  Plugin.cs
 MOD  README.md
@@ -21,6 +26,9 @@ MOD  config/backend-pairing.md
 MOD  config/https.cfg
 MOD  config/local-http.cfg
 MOD  config/net.kromarec.patch.cfg
+MOD  scripts/Get-RecNetSignatures.ps1
+MOD  scripts/Read-RecNetTrace.ps1
 MOD  tests/Checks.csproj
 MOD  tests/HookFixtures.cs
+MOD  tests/Preflight.cs
 MOD  tests/Program.cs

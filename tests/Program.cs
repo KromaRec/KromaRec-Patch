@@ -8,15 +8,16 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json;
 
+if (args.Length == 1 && args[0]=="--bench") { Benchmark.RunManaged(); return; }
 if (args.Length != 0) { try { await Preflight.Run(args); } catch (Exception ex) { Console.Error.WriteLine($"FAIL {ex.GetBaseException().GetType().Name} {ex.GetBaseException().Message}"); Environment.ExitCode=1; } return; }
 
-foreach (var name in new[]{"net.kromarec.patch.cfg","local-http.cfg","https.cfg"})
+foreach (var name in new[]{"net.kromarec.patch.cfg","local-http.cfg","https.cfg","public-https.cfg"})
 {
     var lines = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, name));
     string Get(string key) => lines.Single(x => x.StartsWith(key + " =")).Split('=', 2)[1].Trim();
     bool local = bool.Parse(Get("Allow Local HTTP"));
     var uri = Origin.Parse(Get("RecNet NameServer Host"), local);
-    if (Get("Photon NameServer") != "192.168.1.219" || Get("Trace RecNet URI") != "false" || uri.Host != "ns.rec.test" || local != (name == "local-http.cfg") ||
+    if (Get("Photon NameServer") != "192.168.1.219" || Get("Debug") != "false" || Get("Disable Telemetry") != "true" || uri.Host != (name=="public-https.cfg"?"ns.example.org":"ns.rec.test") || local != (name == "local-http.cfg") ||
         uri.Port != (local ? 8080 : 443) || Get("Region") != "eu" ||
         Get("Photon NameServer Port") != "5058" || Get("App Id Realtime") != "7a6eafd9-8a49-47bd-98da-c743525a3e72")
         throw new Exception(name);
@@ -32,7 +33,7 @@ foreach (var bad in new[]{"ftp://ns.rec.test", "http://example.org", "https://a@
 Origin.Parse("http://127.0.0.1:8080", true);
 Origin.Parse("http://[::1]:8080", true);
 Origin.Parse("https://example.org:8443", false);
-Console.WriteLine("PASS 3 profiles and 13 origin cases");
+Console.WriteLine("PASS 4 profiles and 13 origin cases");
 
 void Check(bool ok) { if (!ok) throw new Exception("Protocol assertion failed"); }
 const string app = "7a6eafd9-8a49-47bd-98da-c743525a3e72";
@@ -94,6 +95,30 @@ foreach(var file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "m
     Check((bool)auth.Invoke(null,args2) && ((LCBFGLBDFHG)args2[2]).Parameters=="token="+token);
     var logout=new HTTPRequest{Uri=new(match+"/player/logout"),MethodType=HTTPMethods.Post};
     Send(logout); Check(Plugin.Tickets.Get(now)==null); logout.Callback(logout,null);
+    // A previous ticket, in-flight Match response and old directory must all fail closed.
+    HTTPRequest Info() => new(){Uri=new(match+PhotonTicketCache.ConnectionInfo)};
+    var first=Info(); Send(first); first.Callback(first,reply); Check(Plugin.Tickets.Get(now)!=null);
+    var transport=new HTTPResponse{StatusCode=0};
+    int failures=0;
+    var retry=Discovery((_,res)=>{Check(ReferenceEquals(res,transport)); failures++;});
+    Check(Plugin.Tickets.Get(now)==null && SendRequestPatch.Current==null);
+    retry.Callback(retry,transport); retry.Callback(retry,transport); Check(failures==1);
+    var rejected=Info();Send(rejected);Check(rejected.Callback==null);
+    var success=Discovery((_,res)=>Check(res!=null));success.Callback(success,response);
+    var late=Info(); Send(late);
+    var empty=Discovery((_,res)=>Check(res==null)); empty.Callback(empty,null);
+    late.Callback(late,reply);Check(Plugin.Tickets.Get(now)==null && SendRequestPatch.Current==null);
+    var moved=Discovery((_,res)=>Check(res==null));moved.Uri=new(api);moved.Callback(moved,response);
+    Check(SendRequestPatch.Current==null);
+    var absent=Discovery(null);absent.Callback(absent,response);Check(SendRequestPatch.Current==null);
+    foreach(int status in new[]{301,401,503}){
+        var error=new HTTPResponse{StatusCode=status};
+        var failed=Discovery((_,res)=>Check(status==301 ? res==null : ReferenceEquals(error,res)));
+        failed.Callback(failed,error);Check(SendRequestPatch.Current==null);
+    }
+    var incomplete=Discovery((_,res)=>Check(res==null));
+    incomplete.Callback(incomplete,new HTTPResponse{StatusCode=200,DataAsText="{}"});
+    Check(SendRequestPatch.Current==null);
     var fail=Discovery((_,res)=>throw new ApplicationException());
     try {fail.Callback(fail,response);throw new Exception();}catch(ApplicationException){}
     info=new HTTPRequest{Uri=new(match+PhotonTicketCache.ConnectionInfo)};
@@ -116,41 +141,4 @@ var missing=new HTTPRequest{Uri=new("http://match.rec.test:8080/player/connectio
 Send(missing);Check(missing.Callback==null);
 Console.WriteLine("PASS failed callback installation and rejected URI prevent ticket capture");
 
-var targets=NativeUriTrace.Resolve(typeof(CDMLNBEJKKH).Assembly);
-Check(targets.Length==3 && targets.Count(t=>t.IsConstructor)==2 && targets.All(t=>t.GetParameters().Length==3));
-try { NativeUriTrace.Resolve(typeof(string).Assembly);throw new Exception("Missing type accepted"); }
-catch(TypeLoadException){}
-var expected=new ServiceDirectory(new("https://auth.rec.test"),new("https://match.rec.test"),new("https://api.rec.test"),new("https://datacollection.rec.test"));
-foreach(var input in new[]{"https://private:secret@api.rec.test/api/config/v1/amplitude?token=secret#private",
-    "https://private.invalid/secret","secret/path?subject=private","custom://secret/path",
-    "http://api.rec.test:8080/api/api/gameconfigs/v1/all","/data/event"})
-{
-    var report=NativeUriTrace.Describe(new(input),expected);
-    Check(!report.Contains("private") && !report.Contains("secret") && !report.Contains("token"));
-}
-Check(NativeUriTrace.Describe(null,expected)=="input=null");
-Check(NativeUriTrace.Describe(new("api/gamesight/event"),expected).Contains("absolute=False"));
-Check(NativeUriTrace.Describe(new("https://api.rec.test/api/config/v1/amplitude"),expected).Contains("originMatch=yes"));
-Check(NativeUriTrace.Describe(new("https://api.rec.test:8080/api/gameconfigs/v1/all"),expected).Contains("originMatch=no"));
-Check(NativeUriTrace.Describe(new("https://api.rec.test/api/api/gameconfigs/v1/all"),expected).Contains("path=duplicate"));
-Check(NativeUriTrace.Describe(new("https://datacollection.rec.test/data/event"),expected).Contains("originMatch=yes"));
-Console.WriteLine("PASS signature selection, field redaction, relative URI, duplicate paths and wrong ports");
-#if REAL_HARMONY
-var writer = new StringWriter();
-var stdout = Console.Out;
-Console.SetOut(writer);
-NativeUriTrace.Install();
-var sample=new Il2CppSystem.Uri("https://api.rec.test/api/gamesight/event?token=private");
-Check(ReferenceEquals(sample,CDMLNBEJKKH.GPGHDDABLEF(sample,HTTPMethods.Post,null).Value.Input));
-Console.SetOut(stdout);
-var events=writer.ToString();
-Check(!events.Contains("private") && !events.Contains("token"));
-var pos=-1;
-foreach(string fragment in new[]{"installed targets=3","enter=factory","enter=CD-ctor","enter=FA-ctor","return=3","return=2","return=1"})
-{
-    pos=events.IndexOf(fragment,pos+1,StringComparison.Ordinal);
-    Check(pos>=0);
-}
-Console.Write(events);
-Console.WriteLine("PASS real HarmonyX on simulated declarations");
-#endif
+Console.WriteLine("PASS transport failures, status zero, missing callback, origin drift, stale ticket and retry");

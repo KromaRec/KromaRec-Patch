@@ -18,9 +18,12 @@ internal static class Preflight
         ClientSettings.CheckUnique(lines);
         string Get(string key) => lines.Select(x=>x.Trim()).Single(x=>x.Split('=',2)[0].Trim()==key).Split('=',2)[1].Trim();
         var ns = Origin.Parse(Get("RecNet NameServer Host"), bool.Parse(Get("Allow Local HTTP")));
+        if (ns.IdnHost == "ns.example.org") throw new ArgumentException("Replace the example domain before testing.");
         var settings = new ClientSettings(ns, Get("Photon NameServer"), int.Parse(Get("Photon NameServer Port")),
             Get("Region"), Get("App Id Realtime"));
         using var handler = new SocketsHttpHandler { AllowAutoRedirect=false, UseCookies=false, UseProxy=false };
+        handler.SslOptions.CertificateRevocationCheckMode = System.Security.Cryptography.X509Certificates.X509RevocationMode.Online;
+        handler.SslOptions.RemoteCertificateValidationCallback = TlsReport.Validate;
         if (args.Length == 2)
         {
             Console.WriteLine("Loopback override active. DNS routing is untested.");
@@ -35,7 +38,7 @@ internal static class Preflight
                 catch { socket.Dispose(); throw; }
             };
         }
-        using var client = new HttpClient(handler){Timeout=TimeSpan.FromSeconds(8), MaxResponseContentBufferSize=4194304};
+        using var client = new HttpClient(handler){Timeout=TimeSpan.FromSeconds(30), MaxResponseContentBufferSize=4194304};
         async Task<byte[]> Fetch(Uri uri, bool post=false)
         {
             Console.WriteLine($"{(post?"POST":"GET")} {uri.Scheme}://{uri.Host}:{uri.Port}{uri.AbsolutePath}");
@@ -53,6 +56,6 @@ internal static class Preflight
         using var amplitude=JsonDocument.Parse(await Fetch(new Uri(map.Api,ServiceDirectory.Startup[2])));
         if (configs.RootElement.GetArrayLength()==0 || amplitude.RootElement.GetProperty("UseRudderStack").GetBoolean())
             throw new InvalidDataException("Unexpected startup payload");
-        Console.WriteLine($"PASS startup endpoints ({configs.RootElement.GetArrayLength()} configs). Managed HTTP only.");
+        Console.WriteLine($"PASS startup endpoints ({configs.RootElement.GetArrayLength()} configs). Managed web requests only.");
     }
 }
