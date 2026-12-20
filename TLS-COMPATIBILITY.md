@@ -2,15 +2,23 @@
 
 ## Separate validation paths
 
-The supplied 0.7.2 trace names BestHTTP.SecureProtocol.Org.BouncyCastle.Crypto.Tls and LegacyTlsAuthentication.NotifyServerCertificate. The failure occurs while the peer certificate is being handled. Upstream [BestHTTP documentation](https://besthttp-documentation.readthedocs.io/en/dev/7.GlobalTopics/HTTPS/) describes configurable certificate verification. It cannot identify this game's installed verifier or trust store. RecFlare's DisableTLSPinning.cs skips the callback. That would remove verification and is excluded. Its filename does not establish pinning.
+The supplied 0.7.3 trace names BestHTTP.SecureProtocol.Org.BouncyCastle.Crypto.Tls and LegacyTlsAuthentication.NotifyServerCertificate. The failure occurs while the peer certificate is being handled. Upstream [BestHTTP documentation](https://besthttp-documentation.readthedocs.io/en/dev/7.GlobalTopics/HTTPS/) describes configurable certificate verification. It cannot identify this game's installed verifier or trust store. RecFlare's DisableTLSPinning.cs skips the callback. That would remove verification and is excluded. Its filename does not establish pinning.
 
 The game may use a bundled root set, an application verifier, platform trust, or additional certificate requirements. Metadata inspection can locate member declarations only. There is no verified API here to add a root to this game's verifier while retaining all existing checks. Native TLS is untouched. The optional standalone client uses system trust, requests [online revocation checks](https://learn.microsoft.com/en-us/dotnet/api/system.net.security.sslclientauthenticationoptions.certificaterevocationcheckmode), checks for SAN and time validity and rejects every OS policy or chain error. Its diagnostic callback is scoped to the test handler. It cannot affect the game or the system.
 
 [Microsoft's HRESULT reference](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-erref/705fb797-2175-4a90-b5a3-3918024b10b8) describes 0x80092012 as inability to check revocation. This alone neither proves revocation nor explains alert 90. A browser can have a different cache, revocation policy or chain. The presence of AIA does not prove that OCSP works. Check system time, certificate period, server-auth usage, SAN, intermediates, correct SNI and reachability of the issuer's revocation services. Serve the leaf and required intermediates. Keep the root in the verified trust store.
 
+## Native evidence and trust boundary
+
+[BestHTTP server validation](https://besthttp-documentation.readthedocs.io/en/dev/1.HTTP/AdvancedTopics/ServerCertificateValidation/) describes a per-request verifier. Replacing it could discard the game's policy. The upstream [HTTPS overview](https://besthttp-documentation.readthedocs.io/en/dev/7.GlobalTopics/HTTPS/) also describes connection reuse and provider selection. Neither identifies the active fork or version in this build. The mixed Org.BouncyCastle and BestHTTP.SecureProtocol namespaces are from the trace. [TLS 1.2 alerts](https://www.rfc-editor.org/rfc/rfc5246#section-7.2.2) distinguish user_canceled from unknown_ca. The fatal exception during certificate processing does not identify a root, revocation failure, pin or human action.
+
+No verified native CA configuration API was available. There is no evidence ruling private trust in or out. The leaf reached a certificate handler, making total TCP or protocol negotiation failure less likely. The actual SNI, chain supplied to the game, parsing, compatibility with RSA/SHA-256, EKU policy, chain building, cached revocation data and additional application checks remain open. Direct signing avoids intermediate fetching. Absent AIA alone is insufficient to identify a fault. Compare the same hostnames using default and TLS 1.2 preflight and compare leaf fingerprints with the deployed certificate. Neither test emulates the native ClientHello.
+
+The optional --expected-root-sha256 argument requires the last element of the OS-built chain to match an independently approved SHA-256 digest of the DER root. Existing OS trust, name, SAN, time and revocation checks must still pass. This can only narrow trust in the standalone test. It cannot grant game trust. The optional --tls12 switch restricts only this test process to TLS 1.2. Omit both for the original preflight. There are no new plugin fields.
+
 ## Local HTTPS
 
-Use config/Caddyfile.lan.example and the strict backend settings in config/backend-pairing.md. Caddy uses an internal CA on this profile. Keep the CA data persistent. A regenerated CA changes trust. Obtain the current root's SHA-256 fingerprint independently from the server administrator. On the server, using the actual public root certificate path, run `openssl x509 -in root.crt -noout -fingerprint -sha256`. Never transfer the CA private key. Compare the fingerprint with the authorized CA before any administrator-managed provisioning. This package installs no roots.
+Use config/Caddyfile.lan.example and the strict backend settings in config/backend-pairing.md. Caddy loads the existing Easy-RSA leaf and key explicitly. Keep the current CA and CRL. See EASYRSA-SETUP.md. Obtain the current root's SHA-256 fingerprint independently from the server administrator. On the server, using the actual public root certificate path, run `openssl x509 -in ca.crt -noout -fingerprint -sha256`. Never transfer the CA private key. Compare the fingerprint with the authorized CA before any administrator-managed provisioning. This package installs no roots.
 
 On Windows the following read-only check expects 64 hexadecimal digits, without separators. Review the script before running it.
 
@@ -21,7 +29,10 @@ Resolve-DnsName ns.rec.test
 Test-NetConnection ns.rec.test -Port 443
 curl.exe --noproxy "*" -v https://ns.rec.test/ -o NUL
 curl.exe --noproxy "*" -v https://api.rec.test/api/gameconfigs/v1/all -o NUL
-dotnet run --project .\tests\Checks.csproj -- .\config\https.cfg
+dotnet run --project .\tests\Checks.csproj -- .\config\https.cfg --expected-root-sha256 $fingerprint
+if ($LASTEXITCODE -ne 0) { throw 'Default TLS preflight failed' }
+dotnet run --project .\tests\Checks.csproj -- .\config\https.cfg --tls12 --expected-root-sha256 $fingerprint
+if ($LASTEXITCODE -ne 0) { throw 'TLS 1.2 comparison failed' }
 ```
 
 The expected LAN destination is 192.168.1.219. Check that the *same* CA issued the served chain, with SANs for ns and all required hosts. A matching root does not supply missing revocation information. If the private issuer cannot provide required status checks, use an issuer that can. Do not ignore failures or downgrade a login to HTTP. Native private-CA support remains unknown.
@@ -48,3 +59,11 @@ Replace the example URL before testing. Verify the WebSocket upgrade and authent
 ## Photon is separate
 
 A published web tunnel does not expose a native Photon UDP listener. Use direct private LAN or VPN routes to NameServer 5058, Master 5055 and Game 5056. Align the client's NameServer and Luxon's advertised addresses with the same reachable network. Keep the gate on loopback. Leave region eu and matching app IDs. No tunnel is required for either Caddy profile.
+
+## 0.7.5 transport decision
+
+With Debug enabled the existing Discovery prefix and callback read only available public properties on the HTTPS request and manager. No verification method is called. No handler or store is replaced. The reported UseAlternateSSL value describes requested configuration. A pooled connection may have been created with different settings. The BouncyCastle stack in the original failure is stronger evidence of the provider actually used.
+
+Compare custom and manager verifier names at dispatch and completion. A native prefix indicates that the wrapper exposed GetIl2CppType and its FullName. A wrapper prefix reports only the managed proxy. Missing means no accessible property, null means no value there, and unavailable means the read failed. A null property cannot rule out a built-in policy. The exception field contains only type information. The snapshot cannot reveal an internal verifier's decision when the game exposes no reason.
+
+Changing UseAlternateSSL could select a different verifier, affect pooled requests, or change SNI support. A second .NET client would also need to preserve the original application policy, session, redirect, cancellation, callback thread, connection and error semantics. No supported adapter was verified that meets those conditions. No production transport switch, new CA field or automatic retry has been added. The standalone authorized-root option remains confined to preflight. Existing Easy-RSA, Caddy, LAN DNS and backend settings stay in place.

@@ -6,6 +6,7 @@ namespace RecNetPlugin;
 
 internal sealed record ServiceDirectory(Uri Auth, Uri Match, Uri Api, Uri Collector = null)
 {
+    internal int ServiceCount { get; private init; }
     internal const int MaxBytes = 131072;
     private static readonly string[] Required =
         "Accounts AI API Auth Cards CDN Chat Clubs CMS Commerce Data Discovery Econ Geo Images Leaderboard Link Lists Matchmaking Moderation Notifications PlatformNotifications PlayerSettings RoomComments RoomieIntegrations Rooms Storage Strings StringsCDN Studio Thorn Videos WWW".Split(' ');
@@ -43,7 +44,7 @@ internal sealed record ServiceDirectory(Uri Auth, Uri Match, Uri Api, Uri Collec
             if (!domain.Contains('.') || (ns.IdnHost != domain && !Under(ns.IdnHost, domain))) return null;
             foreach (var entry in map.Values) if (!Under(entry.IdnHost, domain)) return null;
             map.TryGetValue("DataCollection", out var collector);
-            return new(map["Auth"], map["Matchmaking"], map["API"], collector);
+            return new(map["Auth"], map["Matchmaking"], map["API"], collector) { ServiceCount = map.Count };
         }
         catch (Exception e) when (e is ArgumentException or JsonException or InvalidOperationException or FormatException)
         { return null; }

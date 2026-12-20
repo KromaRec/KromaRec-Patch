@@ -1,7 +1,16 @@
-# Merge this site into the Caddy configuration on the LAN server.
-# Use the existing trusted local CA. Do not copy its private key to clients.
+# Reference only. Keep the existing Easy-RSA deployment and actual paths.
 rec.test, *.rec.test {
-    bind 192.168.1.219
-    tls internal
-    reverse_proxy 127.0.0.1:8080
+	bind 192.168.1.219
+	tls /etc/caddy/kromarec/server.crt /etc/caddy/kromarec/server.key
+	reverse_proxy 127.0.0.1:8080
+}
+
+http://pki.rec.test {
+	bind 192.168.1.219
+	handle /kromarec.crl {
+		root * /srv/kromarec-public
+		header Content-Type application/pkix-crl
+		file_server
+	}
+	respond 404
 }

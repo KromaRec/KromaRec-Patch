@@ -10,6 +10,18 @@ namespace BestHTTP {
     }
     internal enum HTTPMethods { Get, Post }
     internal class HTTPRequest {
+#if !LOADER_API_CHECK
+        public static int Reads;
+        public bool UseAlternateSSL { get { Reads++; return true; } }
+        public object CustomCertificateVerifyer => new SamplePolicy();
+        public object CustomServerCertificateValidator => throw new Exception("sensitive-example");
+        public Exception Exception => new InvalidOperationException("sensitive-example");
+        public sealed class SamplePolicy
+        {
+            public Il2CppSystem.Type GetIl2CppType() => new();
+            public override string ToString() => "sensitive-example";
+        }
+#endif
         public Il2CppSystem.Uri Uri;
         public HTTPMethods MethodType { get; set; }
         public int MaxRedirects = 5;
@@ -43,6 +55,9 @@ namespace BestHTTP {
 #endif
 }
 namespace Il2CppSystem {
+#if !LOADER_API_CHECK
+    internal class Type { public string FullName => "Test.SamplePolicy"; }
+#endif
     internal sealed class Uri : System.Uri
     {
         public static bool RejectApiHttp { get; set; }
@@ -63,9 +78,10 @@ namespace HarmonyLib {
 namespace Il2CppInterop.Runtime {
     internal class DelegateSupport {
         public static bool FailConversion;
+        public static Action BeforeFailure;
         public static T ConvertDelegate<T>(Delegate callback) where T : Delegate
         {
-            if (FailConversion) throw new InvalidOperationException("private-marker");
+            if (FailConversion) { BeforeFailure?.Invoke(); throw new InvalidOperationException("private-marker"); }
             return callback is T typed ? typed : (T)callback.Method.CreateDelegate(typeof(T), callback.Target);
         }
     }

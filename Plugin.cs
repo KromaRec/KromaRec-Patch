@@ -9,7 +9,7 @@ using UnityEngine.SceneManagement;
 
 namespace RecNetPlugin;
 
-[BepInPlugin("net.kromarec.patch", "KromaRec-Patch", "0.7.3")]
+[BepInPlugin("net.kromarec.patch", "KromaRec-Patch", "0.7.5")]
 public class Plugin : BasePlugin
 {
     internal static new ManualLogSource Log;

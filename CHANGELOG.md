@@ -1,3 +1,17 @@
+# 0.7.5 · 2026-12-20
+
+- Capture optional HTTPS Discovery request and manager settings on dispatch and completion without setting a validator or touching credentials.
+- Report validated service count and callback exceptions. Preserve the 0.7.4 generation guard, admission and original callback behavior.
+- Collect module identifiers, candidate verifier signatures and filtered event labels from the installed client with one PowerShell command.
+- Keep existing HTTPS configuration and debug-off default. Native alert 90, notebook and summer remain open.
+
+# 0.7.4 · 2026-12-17
+
+- Guard against late setup failure invalidating a newer discovery. Distinguish response forwarding, directory acceptance and callback execution in debug mode.
+- Expand static TLS inventory and label shutdown events in optional Unity logs. Keep constructor, factory and certificate hooks absent.
+- Check an optional approved root fingerprint and TLS 1.2 in managed preflight. Exercise inaccessible CRL, malformed leaf, wrong root and Caddy integration.
+- Document the working Easy-RSA LAN deployment and unresolved native alert 90. No server, PKI, platform or protocol changes.
+
 # 0.7.3 · 2026-12-17
 
 - Remove both constructor probes and the factory detour. Keep static signature inspection and filtered log labels.

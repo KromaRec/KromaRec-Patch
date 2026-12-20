@@ -1,16 +1,18 @@
-# KromaRec-Patch 0.7.3
+# KromaRec-Patch 0.7.5
 
-Windows x64 source candidate for Rec Room 20230414, BepInEx 6 IL2CPP, .NET SDK 6.0.428, KromaRec 0.10.9 and Luxon 1.5. Native HTTPS acceptance is open. The package contains no DLL. It removes the unstable URI probes, keeps BestHTTP certificate checks intact and adds a strict standalone TLS preflight. Read TLS-COMPATIBILITY.md before changing trust settings.
+Windows x64 source candidate for Rec Room 20230414, BepInEx 6 IL2CPP, .NET SDK 6.0.428, KromaRec 0.10.9 and Luxon 1.5. Native HTTPS acceptance is open. The package contains no DLL. The patch protects a newer directory from an older callback setup failure. It keeps native TLS unchanged. The standalone preflight can verify the approved root and compare TLS 1.2. See HANDOFF.md and verification-0.7.5.md for outstanding tests. Read TLS-COMPATIBILITY.md before changing trust settings.
+
+For one native diagnosis use NATIVE-TESTING.md immediately after installation. The existing Debug switch enables two read-only snapshots. The collector can also inspect an existing installation without compiling anything. That path lacks 0.7.5 runtime snapshots.
 
 ## Verify the download
 
 Download the ZIP and sidecar together. In a normal Windows PowerShell session, adjust the Downloads path if needed. The hash detects inconsistency. Verify the source of the files separately.
 
 ```powershell
-$zip = Join-Path $HOME 'Downloads\KromaRec-Patch-0.7.3-Windows-x64.zip'
+$zip = Join-Path $HOME 'Downloads\KromaRec-Patch-0.7.5.zip'
 $expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw) -split '\s+')[0]
 if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Checksum mismatch' }
-$dir = Join-Path $HOME ('Downloads\KR073-' + [guid]::NewGuid().ToString('N'))
+$dir = Join-Path $HOME ('Downloads\KR075-' + [guid]::NewGuid().ToString('N'))
 Expand-Archive -LiteralPath $zip -DestinationPath $dir
 Set-Location -LiteralPath (Join-Path $dir 'KromaRec-Patch')
 Get-Content -LiteralPath .\SHA256SUMS | ForEach-Object {
@@ -39,7 +41,7 @@ Unblock-File -LiteralPath .\build.ps1
 Unblock-File -LiteralPath .\scripts\Get-RecNetSignatures.ps1
 ```
 
-For the optional Get-TrustedRoot.ps1 or Read-RecNetTrace.ps1 use the same review procedure on that individual file. Unblocking does not satisfy AllSigned or override policy. If scripts are restricted, use the approved signing process or the direct dotnet commands below. No policy change or administrator shell is needed for ordinary compilation.
+For the optional Get-TrustedRoot.ps1, Read-RecNetTrace.ps1 or Collect-NativeEvidence.ps1 use the same review procedure on that individual file. Unblocking does not satisfy AllSigned or override policy. If scripts are restricted, use the approved signing process or the direct dotnet commands below. No policy change or administrator shell is needed for ordinary compilation.
 
 ## Compile
 
@@ -82,7 +84,7 @@ $profilePath = '.\config\net.kromarec.patch.cfg'
 dotnet run --project .\tests\Checks.csproj -- $profilePath
 if ($LASTEXITCODE -ne 0) { throw 'Resolve preflight failure before installing' }
 $dll = '.\bin\Release\net6.0\KromaRec-Patch.dll'
-if ([Reflection.AssemblyName]::GetAssemblyName((Resolve-Path $dll).Path).Version.ToString(3) -ne '0.7.3') { throw 'Wrong build' }
+if ([Reflection.AssemblyName]::GetAssemblyName((Resolve-Path $dll).Path).Version.ToString(3) -ne '0.7.5') { throw 'Wrong build' }
 $plugins = Join-Path $game 'BepInEx\plugins'
 $config = Join-Path $game 'BepInEx\config'
 $active = Join-Path $config 'net.kromarec.patch.cfg'

@@ -53,8 +53,32 @@ foreach(var file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "m
     var api = JsonDocument.Parse(body).RootElement.GetProperty("API").GetString();
     var ns = api.Replace("://api.", file.EndsWith("-3.json") ? "://start." : "://ns.");
     var cfg = Plugin.Settings = new(new Uri(ns),"192.168.1.219",5058,"eu",app);
+    if (!cfg.LocalHttp)
+    {
+        var before = HTTPRequest.Reads;
+        var writer = new StringWriter();
+        var output = Console.Out;
+        int runs = 0;
+        try
+        {
+            Console.SetOut(writer);
+            Plugin.Debug.Value=false;
+            var silent=Discovery((_,res)=>{Check(res==null);runs++;});
+            silent.Callback(silent,null);
+            Check(HTTPRequest.Reads==before);
+            Plugin.Debug.Value=true;
+            var probe=Discovery((_,res)=>{Check(res==null);runs++;});
+            probe.Callback(probe,null);probe.Callback(probe,null);
+        }
+        finally { Plugin.Debug.Value=true; Console.SetOut(output); }
+        var trace=writer.ToString();
+        Check(runs==2 && HTTPRequest.Reads==before+2 && SendRequestPatch.Current==null);
+        Check(trace.Contains("alternate=on custom=native.Test.SamplePolicy manager=missing validator=unavailable"));
+        Check(trace.Contains("exception=wrapper.System.InvalidOperationException") && !trace.Contains("sensitive-example"));
+        Check(!trace.Contains("test=a"));
+    }
     var alias=ServiceDirectory.ReadBytes(Encoding.UTF8.GetBytes(body.Replace("://datacollection.","://metrics.")),cfg);
-    Check(alias!=null);
+    Check(alias!=null && alias.ServiceCount==(body.Contains("DataCollection") ? 36 : 33));
     Check(body.Contains("DataCollection") ? alias.Collector.Host.StartsWith("metrics.") : alias.Collector==null);
     Check(ServiceDirectory.ReadBytes(Encoding.UTF8.GetBytes(body.Replace(api,api+":")),cfg)==null);
     var response = new HTTPResponse { StatusCode=200, DataAsText=body };
@@ -119,6 +143,25 @@ foreach(var file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "m
     var incomplete=Discovery((_,res)=>Check(res==null));
     incomplete.Callback(incomplete,new HTTPResponse{StatusCode=200,DataAsText="{}"});
     Check(SendRequestPatch.Current==null);
+    // A reentrant retry can finish while the older delegate is being prepared.
+    Il2CppInterop.Runtime.DelegateSupport.BeforeFailure = () => {
+        Il2CppInterop.Runtime.DelegateSupport.FailConversion = false;
+        var newer = Discovery((_,res)=>Check(res==response));
+        newer.Callback(newer,response);
+    };
+    Il2CppInterop.Runtime.DelegateSupport.FailConversion = true;
+    try { Discovery(null); throw new Exception("Conversion should fail"); }
+    catch(TargetInvocationException ex) when (ex.InnerException is InvalidOperationException) {}
+    Il2CppInterop.Runtime.DelegateSupport.BeforeFailure = null;
+    Check(SendRequestPatch.Current?.Api == new Uri(api));
+    var reentrant = Discovery((_,res)=>{
+        Check(res==response);
+        var nested=Info(); Send(nested); nested.Callback(nested,reply);
+        Check(Plugin.Tickets.Get(now)!=null);
+        throw new ApplicationException();
+    });
+    try {reentrant.Callback(reentrant,response);throw new Exception();}catch(ApplicationException){}
+    Check(Plugin.Tickets.Get(now)==null && SendRequestPatch.Current==null);
     var fail=Discovery((_,res)=>throw new ApplicationException());
     try {fail.Callback(fail,response);throw new Exception();}catch(ApplicationException){}
     info=new HTTPRequest{Uri=new(match+PhotonTicketCache.ConnectionInfo)};
@@ -142,3 +185,5 @@ Send(missing);Check(missing.Callback==null);
 Console.WriteLine("PASS failed callback installation and rejected URI prevent ticket capture");
 
 Console.WriteLine("PASS transport failures, status zero, missing callback, origin drift, stale ticket and retry");
+
+Console.WriteLine("PASS debug-only TLS snapshots, failed getters, no exception text and no duplicate callback");

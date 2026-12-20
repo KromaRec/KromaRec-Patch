@@ -49,7 +49,7 @@ internal static class SendRequestPatch
         }
 
         Kind kind;
-        long generation;
+        long generation, owner;
         lock (Gate)
         {
             if (get && uri.AbsolutePath == "/" && ClientSettings.SameOrigin(uri, settings.Discovery))
@@ -78,6 +78,7 @@ internal static class SendRequestPatch
                     Plugin.Log.LogInfo($"BestHTTP dispatch {uri.Scheme} port {uri.Port} {uri.AbsolutePath}");
                 return;
             }
+            owner = kind == Kind.Discovery ? generation : epoch;
         }
 
         try
@@ -85,14 +86,19 @@ internal static class SendRequestPatch
             __0.MaxRedirects = 0;
             if (kind != Kind.Account) __0.DisableCache = true;
             if (kind == Kind.Discovery && Plugin.Debug.Value)
-                Plugin.Log.LogInfo($"Discovery GET {uri.Scheme}://{uri.IdnHost}:{uri.Port}");
+                Plugin.Log.LogInfo($"Discovery GET {uri.Scheme}://{uri.IdnHost}:{uri.Port} dispatchThread={Environment.CurrentManagedThreadId}");
+            if (kind == Kind.Discovery && Plugin.Debug.Value && uri.Scheme == "https")
+                DiscoveryTls.Snapshot(__0, false);
             var original = __0.Callback;
             int completed = 0;
             __0.Callback = DelegateSupport.ConvertDelegate<OnRequestFinishedDelegate>(
                 (Action<HTTPRequest, HTTPResponse>)((req, resp) =>
                 {
                     if (Interlocked.Exchange(ref completed, 1) != 0) return;
+                    if (kind == Kind.Discovery && Plugin.Debug.Value && uri.Scheme == "https")
+                        DiscoveryTls.Snapshot(req, true);
                     bool forward = kind != Kind.Discovery;
+                    bool acceptedDirectory = false;
                     try
                     {
                         if (kind == Kind.Account)
@@ -112,7 +118,7 @@ internal static class SendRequestPatch
                         }
                         else if (kind == Kind.Discovery)
                         {
-                            forward = original != null && SameRequest(req, uri) && Accept(resp, generation, settings);
+                            forward = acceptedDirectory = original != null && SameRequest(req, uri) && Accept(resp, generation, settings);
                         }
                         else if (SameRequest(req, uri) && resp.Data is { Length: > 0 and <= PhotonTicketCache.MaxBytes })
                         {
@@ -142,10 +148,12 @@ internal static class SendRequestPatch
                             }
                             if (kind == Kind.Ticket) Plugin.Tickets.Revoke(generation);
                         }
+                        if (kind == Kind.Discovery && Plugin.Debug.Value)
+                            Plugin.Log.LogWarning("Discovery original callback threw.");
                         throw;
                     }
                     if (kind == Kind.Discovery && Plugin.Debug.Value)
-                        Plugin.Log.LogInfo($"Discovery callback returned, present={original != null}, forwarded={forward}");
+                        Plugin.Log.LogInfo($"Discovery callback returned, present={original != null}, forwarded={forward && original != null && resp != null}, accepted={acceptedDirectory}, callbackThread={Environment.CurrentManagedThreadId}");
                 }));
         }
         catch
@@ -153,9 +161,13 @@ internal static class SendRequestPatch
             lock (Gate)
             {
                 if (kind == Kind.Account) changing--;
-                directory = null;
-                epoch++;
-                Plugin.Tickets.Invalidate();
+                // Conversion may fail after a newer discovery has already completed.
+                if (owner == epoch)
+                {
+                    directory = null;
+                    epoch++;
+                    Plugin.Tickets.Invalidate();
+                }
             }
             throw;
         }
@@ -186,7 +198,7 @@ internal static class SendRequestPatch
             directory = map;
         }
         if (Plugin.Debug.Value)
-            Plugin.Log.LogInfo($"Directory accepted, API {map.Api.Scheme} port {map.Api.Port}. Three URI round trips passed.");
+            Plugin.Log.LogInfo($"Directory accepted, API {map.Api.Scheme} port {map.Api.Port}. Three URI round trips passed. services={map.ServiceCount}");
         return true;
     }
 }
