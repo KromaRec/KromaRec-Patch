@@ -175,11 +175,17 @@ internal static class SendRequestPatch
 
     private static bool SameRequest(HTTPRequest request, Uri expected)
     {
-        var address = request?.Uri;
-        return address != null && address.IsAbsoluteUri &&
-            Uri.TryCreate(address.AbsoluteUri, UriKind.Absolute, out var actual) &&
-            ClientSettings.SameOrigin(actual, expected) && actual.PathAndQuery == expected.PathAndQuery;
+        // A 200 alone does not establish a successful exchange at the intended
+        // origin. BestHTTP exposes the original and the effective URI separately.
+        return request != null && request.Exception == null &&
+            Matches(request.Uri, expected) && Matches(request.CurrentUri, expected);
     }
+
+    private static bool Matches(Il2CppSystem.Uri address, Uri expected) =>
+        address != null && address.IsAbsoluteUri &&
+        Uri.TryCreate(address.AbsoluteUri, UriKind.Absolute, out var actual) &&
+        ClientSettings.SameOrigin(actual, expected) && actual.PathAndQuery == expected.PathAndQuery &&
+        actual.Fragment.Length == 0;
 
     private static bool Accept(HTTPResponse response, long generation, ClientSettings settings)
     {

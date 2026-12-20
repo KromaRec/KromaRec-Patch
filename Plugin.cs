@@ -9,7 +9,7 @@ using UnityEngine.SceneManagement;
 
 namespace RecNetPlugin;
 
-[BepInPlugin("net.kromarec.patch", "KromaRec-Patch", "0.7.5")]
+[BepInPlugin("net.kromarec.patch", "KromaRec-Patch", "0.7.6")]
 public class Plugin : BasePlugin
 {
     internal static new ManualLogSource Log;
@@ -40,7 +40,7 @@ public class Plugin : BasePlugin
         PhotonHostname = Config.Bind("Advanced", "Photon NameServer", "127.0.0.1", "Custom Photon NameServer");
         PhotonPort = Config.Bind("Advanced", "Photon NameServer Port", 5058, "Custom Photon NameServer Port (if 0, it will be default)");
         ServerHostname = Config.Bind("Server", "RecNet NameServer Host", "https://ns.rec.test", "Host for the RecNet NameServer.");
-        Debug = Config.Bind("Advanced", "Debug", false, "Log discovery, startup routes and telemetry hosts without payloads.");
+        Debug = Config.Bind("Advanced", "Debug", false, "Log Discovery verifier types, startup routes and telemetry hosts without payloads.");
         DisableTelemetry = Config.Bind("Analytics", "Disable Telemetry", true, "Best effort telemetry opt-out.");
         Region = Config.Bind("Photon", "Region", "eu", "Match the server region.");
         var local = Config.Bind("Server", "Allow Local HTTP", false, "Disposable local development only.");

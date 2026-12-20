@@ -1,3 +1,10 @@
+# 0.7.6 · 2026-12-20
+
+- Require matching original and effective addresses and no request exception before directory publication and ticket capture.
+- Use the supplied RecNet verifier and alternate SSL names. Resolve the live IL2CPP class in debug mode and compare instance identity. Preserve original TLS policy.
+- Add a Windows build-and-install script with backup and a verified DLL copy. Preserve the existing deployment and 0.7.4 generation guard.
+- Native handshake and startup remain unverified. No production DLL.
+
 # 0.7.5 · 2026-12-20
 
 - Capture optional HTTPS Discovery request and manager settings on dispatch and completion without setting a validator or touching credentials.

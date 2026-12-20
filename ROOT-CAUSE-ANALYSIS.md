@@ -1,12 +1,18 @@
-# Native startup investigation · 0.7.5
+# Native startup investigation · 0.7.6
 
-## First failure observed in 0.7.3
+## Confirmed on 0.7.5
 
-The Windows preflight passed online revocation and both hostnames, returned 36 origins and loaded 455 configs. The earlier Windows revocation error is no longer reproduced. The supplied Player.log excerpts show alert 90 at lines 700–701 inside LegacyTlsAuthentication.NotifyServerCertificate while processing a BestHTTP BouncyCastle handshake. Discovery reported no HTTP status. No successful directory was observed. This locates the failure stage. The verifier decision, policy, selected roots and precise cause are unknown.
+The supplied Windows loader trace confirms successful 0.7.5 initialization and an HTTPS GET to ns.rec.test on 443. Dispatch and callback both report managed thread 1. Alternate SSL is on at both observations. The request and manager report the same interface name. The completion exception is a native TlsFatalAlert. LegacyTlsAuthentication.NotifyServerCertificate is the first relevant frame. No HTTP status or directory was received. The original callback returned with present=True, forwarded=False, accepted=False. No service directory was published by the patch.
 
-The URI exceptions follow the alert. Calls from MoveNext through GPGHDDABLEF and the two constructors can fail before HTTPManager sees the API requests. A missing native service table could explain this run. In 0.7.2, accepted HTTP discovery and canonical HTTP factory inputs still failed. There may be a separate HTTPS-only constraint. Only a successful native HTTPS discovery followed by actual API receipt distinguishes these cases. No URI substitution or retries have been added.
+The three Invalid URI scheme failures and notebook follow this exchange. Summer explicitly reports alert 90. A missing native service table is plausible. There is no successful native HTTPS comparison that isolates a constructor defect. Earlier HTTP-only failure remains a separate observation. PreparingToExit precedes Photon Voice and PUN disconnect exceptions, then ReadyForExit appears. There is no basis here to suppress termination or patch the constructors.
 
-The header delegate frames around lines 838, 925 and 1009 are adjacent to Unity exception logging and task continuations. They do not prove a header defect or a request on the wire. The exit sequence reaches PreparingToExit before Voice and PUN disconnect exceptions, then ReadyForExit. This shows an application-directed exit path. Its trigger and final process status remain unknown. Uploading Crash Report also occurs before shutdown. A report marker alone cannot establish a native crash. Correlate time, Windows Error Reporting, exception code and a local dump before classifying a crash. Never share raw dumps or account logs.
+## What the evidence does not establish
+
+The genuine RecNet.Runtime report names the interface and getter signatures, not the concrete verifier, its rejection condition or trust source. 0.7.5 looked for GetIl2CppType on an interface proxy with no such base method. Equal wrapper names do not prove instance equality. Windows managed TLS 1.2, online CRL, 36 entries and 455 configurations passed in the supplied test. They do not prove native acceptance. Alert 90 alone cannot distinguish pinning, a separate trust list, hostname policy or a chain-building failure.
+
+## Functional correction and limits
+
+A positive HTTP status could previously pass the original URI comparison despite a different effective CurrentUri or a residual transport exception. 0.7.6 checks both addresses and the absence of an exception before accepting a 200 for Discovery or capturing a Match ticket. A changed origin, port, path, query or fragment cannot satisfy the gate. The original ticket callback remains under game control. The new checks operate after transport and therefore cannot fix a pre-HTTP TLS rejection. No evidence places these cases in the observed incident.
 
 ## Patch lifecycle
 
@@ -18,10 +24,3 @@ The header delegate frames around lines 838, 925 and 1009 are adjacent to Unity 
 
 A failed discovery blocks new patch ticket capture and invalidates cached credentials. The patch does not control server-side issuance or cancel the game's own work. Debug logging omits bodies, query strings, tokens and certificate contents.
 
-## 0.7.5 decision
-
-The only actual native failure available here is from the earlier run. The two local recnet-signatures reports came from synthetic assemblies. GitHub main had a 0.7.3 manifest. The unstable branch is a different native redirector. Neither supplies the requested game's TLS implementation. The baseline is the verified 0.7.4 source tree.
-
-A 36-service body is fully parsed and validated before the unchanged response reaches the original callback. The patch retains only the origins it consumes and a validated count. Native publication remains owned by RecNet. Checking the count or callback return cannot prove that all native service lookups work. Compare the next actual API dispatch with a corresponding server receipt. If TLS fails before HTTP, changing JSON or manufacturing a directory cannot address that failure.
-
-The 0.7.4 race guard and exception rollback are retained. There is no evidence for a new constructor, factory, header or shutdown patch. Debug snapshots are observational. No new transport is enabled.

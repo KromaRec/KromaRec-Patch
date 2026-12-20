@@ -2,7 +2,11 @@
 param([string]$GamePath = 'C:\Games\KromaRec-20230414', [string]$PlayerLog)
 $ErrorActionPreference = 'Stop'
 # Fixed labels only. The original log can contain credentials.
+$tlsType = '(?:null|unavailable|pending|unknown|native\.[A-Za-z0-9._+`]{1,160})'
+$snapshot = "Discovery TLS (dispatch|completion) alternate=(on|off) defaultSSL=(on|off) custom=$tlsType manager=$tlsType sameInstance=(yes|no|unknown) exception=$tlsType\s*$"
 $markers = [ordered]@{
+    'Loading \[KromaRec-Patch 0\.7\.6\]' = 'loader-076'
+    'Discovery TLS snapshot unavailable' = 'tls-snapshot-unavailable'
     'Loading \[KromaRec-Patch 0\.7\.5\]' = 'loader-075'
     'Discovery original callback threw' = 'callback-threw'
     'Directory accepted, .* services=36' = 'directory-36'
@@ -61,7 +65,7 @@ foreach ($source in $logs.Keys) {
     $lineNumber = 0
     foreach ($line in [IO.File]::ReadLines((Get-Item -LiteralPath $logs[$source]).FullName)) {
         $lineNumber++
-        if ($source -eq 'Loader' -and $line -cmatch 'Discovery TLS (dispatch|completion) alternate=(on|off|unknown|missing|null|unavailable) custom=(?:missing|null|unavailable|pending|(?:native|wrapper)\.[A-Za-z0-9._+`]{1,160}) manager=(?:missing|null|unavailable|pending|(?:native|wrapper)\.[A-Za-z0-9._+`]{1,160}) validator=(?:missing|null|unavailable|pending|(?:native|wrapper)\.[A-Za-z0-9._+`]{1,160}) defaultValidator=(?:missing|null|unavailable|pending|(?:native|wrapper)\.[A-Za-z0-9._+`]{1,160}) exception=(?:missing|null|unavailable|pending|(?:native|wrapper)\.[A-Za-z0-9._+`]{1,160})\s*$') {
+        if ($source -eq 'Loader' -and $line -cmatch $snapshot) {
             "$source L$lineNumber $($Matches[0].Trim())"
         }
         foreach ($pattern in $markers.Keys) {

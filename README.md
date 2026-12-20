@@ -1,18 +1,18 @@
-# KromaRec-Patch 0.7.5
+# KromaRec-Patch 0.7.6
 
-Windows x64 source candidate for Rec Room 20230414, BepInEx 6 IL2CPP, .NET SDK 6.0.428, KromaRec 0.10.9 and Luxon 1.5. Native HTTPS acceptance is open. The package contains no DLL. The patch protects a newer directory from an older callback setup failure. It keeps native TLS unchanged. The standalone preflight can verify the approved root and compare TLS 1.2. See HANDOFF.md and verification-0.7.5.md for outstanding tests. Read TLS-COMPATIBILITY.md before changing trust settings.
+Windows x64 source candidate for Rec Room 20230414, Unity 2020.3.33f1, BepInEx 6.0.0-be.697 IL2CPP, SDK 6.0.428, KromaRec 0.10.9 and Luxon 1.5. Native alert 90 remains unresolved. There is no binary in this archive.
 
-For one native diagnosis use NATIVE-TESTING.md immediately after installation. The existing Debug switch enables two read-only snapshots. The collector can also inspect an existing installation without compiling anything. That path lacks 0.7.5 runtime snapshots.
+The patch checks both original and effective URIs and rejects exchanges carrying transport exceptions before publishing a directory or caching a Match ticket. No certificate validator is installed or replaced. See NATIVE-TESTING.md for the shortest run and verification-0.7.6.md for test boundaries.
 
 ## Verify the download
 
 Download the ZIP and sidecar together. In a normal Windows PowerShell session, adjust the Downloads path if needed. The hash detects inconsistency. Verify the source of the files separately.
 
 ```powershell
-$zip = Join-Path $HOME 'Downloads\KromaRec-Patch-0.7.5.zip'
+$zip = Join-Path $HOME 'Downloads\KromaRec-Patch-0.7.6.zip'
 $expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw) -split '\s+')[0]
 if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Checksum mismatch' }
-$dir = Join-Path $HOME ('Downloads\KR075-' + [guid]::NewGuid().ToString('N'))
+$dir = Join-Path $HOME ('Downloads\KR076-' + [guid]::NewGuid().ToString('N'))
 Expand-Archive -LiteralPath $zip -DestinationPath $dir
 Set-Location -LiteralPath (Join-Path $dir 'KromaRec-Patch')
 Get-Content -LiteralPath .\SHA256SUMS | ForEach-Object {
@@ -41,7 +41,7 @@ Unblock-File -LiteralPath .\build.ps1
 Unblock-File -LiteralPath .\scripts\Get-RecNetSignatures.ps1
 ```
 
-For the optional Get-TrustedRoot.ps1, Read-RecNetTrace.ps1 or Collect-NativeEvidence.ps1 use the same review procedure on that individual file. Unblocking does not satisfy AllSigned or override policy. If scripts are restricted, use the approved signing process or the direct dotnet commands below. No policy change or administrator shell is needed for ordinary compilation.
+For install.ps1 and the optional Get-TrustedRoot.ps1, Read-RecNetTrace.ps1 or Collect-NativeEvidence.ps1 use the same review procedure on that individual file. Unblocking does not satisfy AllSigned or override policy. If scripts are restricted, use the approved signing process or the direct dotnet commands below. No policy change or administrator shell is needed for ordinary compilation.
 
 ## Compile
 
@@ -75,30 +75,14 @@ if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
 
 All use EU, the configured Realtime UUID and 192.168.1.219 UDP 5058. Edit the Photon address for non-LAN users to match a reachable advertised address. Never include a signing or gate key. See config/backend-pairing.md and TLS-COMPATIBILITY.md. Debug and optional URI instrumentation are off. Old Trace RecNet URI settings are ignored.
 
-## Preflight and installation
+## Install from source
 
-Select the profile to test. No credentials are sent. The preflight uses OS certificate and name validation with online revocation checks. Stop if it fails. Successful managed requests do not validate native BestHTTP.
+Close the game. Review install.ps1 and the helpers as above. The installer always builds against the selected game with inspection, so the separate compilation step is optional. No prebuilt plugin is used.
 
 ```powershell
-$profilePath = '.\config\net.kromarec.patch.cfg'
-dotnet run --project .\tests\Checks.csproj -- $profilePath
-if ($LASTEXITCODE -ne 0) { throw 'Resolve preflight failure before installing' }
-$dll = '.\bin\Release\net6.0\KromaRec-Patch.dll'
-if ([Reflection.AssemblyName]::GetAssemblyName((Resolve-Path $dll).Path).Version.ToString(3) -ne '0.7.5') { throw 'Wrong build' }
-$plugins = Join-Path $game 'BepInEx\plugins'
-$config = Join-Path $game 'BepInEx\config'
-$active = Join-Path $config 'net.kromarec.patch.cfg'
-$installed = Join-Path $plugins 'KromaRec-Patch.dll'
-$backup = Join-Path $HOME ('KR-backup-' + [guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Path $backup | Out-Null
-New-Item -ItemType Directory -Force -Path $plugins,$config | Out-Null
-foreach ($item in $installed,$active) {
-    if (Test-Path -LiteralPath $item) { Copy-Item -LiteralPath $item -Destination $backup -ErrorAction Stop }
-}
-Write-Output "Backup $backup"
-Copy-Item -LiteralPath $dll -Destination $installed -Force -ErrorAction Stop
-Copy-Item -LiteralPath $profilePath -Destination $active -Force -ErrorAction Stop
-Get-FileHash -LiteralPath $installed -Algorithm SHA256
+.\install.ps1 -GamePath "C:\Games\KromaRec-20230414" -DebugDiscovery
 ```
 
-Keep a single redirect plugin. Check subdirectories for old copies. Start through the supported platform. Follow NATIVE-TESTING.md. To roll back, close the game and restore both saved files. If either file was previously absent, remove only its new copy. No release or installer is published by these commands.
+The installer saves the previous DLL and configuration outside the game in the printed backup folder. It checks the copied DLL hash. Existing settings are retained. The switch sets the single Debug entry to true until you restore it. With no existing configuration the LAN HTTPS template is installed. Close the game before rolling back and restore those two files from the backup. If one file did not exist before, remove only its newly installed copy.
+
+Check the installed configuration before starting. Keep HTTPS on ns.rec.test, Allow Local HTTP = false, Disable Telemetry = true and EU Photon 192.168.1.219 port 5058. The optional managed preflight in TLS-COMPATIBILITY.md can be run if the deployment changes. Follow NATIVE-TESTING.md for collection.

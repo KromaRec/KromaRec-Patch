@@ -68,13 +68,18 @@ foreach(var file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "m
             Check(HTTPRequest.Reads==before);
             Plugin.Debug.Value=true;
             var probe=Discovery((_,res)=>{Check(res==null);runs++;});
+            probe.CustomCertificateVerifyer = new(2);
+            probe.Exception = new(3);
             probe.Callback(probe,null);probe.Callback(probe,null);
+            probe.CustomCertificateVerifyer = new(4);
+            DiscoveryTls.Snapshot(probe,true);
         }
         finally { Plugin.Debug.Value=true; Console.SetOut(output); }
         var trace=writer.ToString();
-        Check(runs==2 && HTTPRequest.Reads==before+2 && SendRequestPatch.Current==null);
-        Check(trace.Contains("alternate=on custom=native.Test.SamplePolicy manager=missing validator=unavailable"));
-        Check(trace.Contains("exception=wrapper.System.InvalidOperationException") && !trace.Contains("sensitive-example"));
+        Check(runs==2 && HTTPRequest.Reads==before+3 && SendRequestPatch.Current==null);
+        Check(trace.Contains("alternate=on defaultSSL=on custom=native.Test.SamplePolicy manager=native.Test.SamplePolicy sameInstance=yes"));
+        Check(trace.Contains("custom=unavailable"));
+        Check(trace.Contains("sameInstance=no exception=native.Test.TlsFatalAlert") && !trace.Contains("sensitive-example"));
         Check(!trace.Contains("test=a"));
     }
     var alias=ServiceDirectory.ReadBytes(Encoding.UTF8.GetBytes(body.Replace("://datacollection.","://metrics.")),cfg);
@@ -129,10 +134,25 @@ foreach(var file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "m
     retry.Callback(retry,transport); retry.Callback(retry,transport); Check(failures==1);
     var rejected=Info();Send(rejected);Check(rejected.Callback==null);
     var success=Discovery((_,res)=>Check(res!=null));success.Callback(success,response);
+    var redirectedTicket=Info(); Send(redirectedTicket);
+    redirectedTicket.RedirectUri=new(api+PhotonTicketCache.ConnectionInfo);
+    redirectedTicket.Callback(redirectedTicket,reply);
+    Check(Plugin.Tickets.Get(now)==null);
+    var errorTicket=Info(); Send(errorTicket);errorTicket.Exception=new(3);
+    errorTicket.Callback(errorTicket,reply);Check(Plugin.Tickets.Get(now)==null);
     var late=Info(); Send(late);
     var empty=Discovery((_,res)=>Check(res==null)); empty.Callback(empty,null);
     late.Callback(late,reply);Check(Plugin.Tickets.Get(now)==null && SendRequestPatch.Current==null);
     var moved=Discovery((_,res)=>Check(res==null));moved.Uri=new(api);moved.Callback(moved,response);
+    Check(SendRequestPatch.Current==null);
+    foreach (var effective in new[]{api,ns+"/unrelated",ns+"/?changed=1",ns+"/#other"})
+    {
+        var changed=Discovery((_,res)=>Check(res==null));
+        changed.RedirectUri=new(effective);changed.Callback(changed,response);
+        Check(SendRequestPatch.Current==null);
+    }
+    var failedExchange=Discovery((_,res)=>Check(res==null));
+    failedExchange.Exception=new(3);failedExchange.Callback(failedExchange,response);
     Check(SendRequestPatch.Current==null);
     var absent=Discovery(null);absent.Callback(absent,response);Check(SendRequestPatch.Current==null);
     foreach(int status in new[]{301,401,503}){
@@ -187,3 +207,5 @@ Console.WriteLine("PASS failed callback installation and rejected URI prevent ti
 Console.WriteLine("PASS transport failures, status zero, missing callback, origin drift, stale ticket and retry");
 
 Console.WriteLine("PASS debug-only TLS snapshots, failed getters, no exception text and no duplicate callback");
+
+Console.WriteLine("PASS effective URI and residual request exception gates for Discovery and Match");

@@ -1,12 +1,12 @@
 # The caller loads the pinned Mono.Cecil from the verified BepInEx installation.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$InteropPath)
+param([Parameter(Mandatory)][string]$InteropPath, [string[]]$ObservedTypes = @())
 $ErrorActionPreference = 'Stop'
 $targets = [ordered]@{
-    'Org.BouncyCastle.Crypto.Tls.LegacyTlsAuthentication' = @('NotifyServerCertificate')
-    'BestHTTP.SecureProtocol.Org.BouncyCastle.Crypto.Tls.LegacyTlsAuthentication' = @('NotifyServerCertificate')
-    'BestHTTP.HTTPManager' = @('get_DefaultCertificateVerifyer','get_DefaultCertificateVerifier','get_UseAlternateSSLDefaultValue','get_UseAlternateSSLDefault','get_DefaultServerCertificateValidator')
-    'BestHTTP.HTTPRequest' = @('get_CustomCertificateVerifyer','get_CustomCertificateVerifier','get_Exception','get_CurrentUri','get_UseAlternateSSL','get_CustomServerCertificateValidator')
+    'Org.BouncyCastle.Crypto.Tls.ICertificateVerifyer' = @('IsValid')
+    'Org.BouncyCastle.Crypto.Tls.LegacyTlsAuthentication' = @('NotifyServerCertificate','get_verifyer')
+    'BestHTTP.HTTPManager' = @('get_DefaultCertificateVerifyer','set_DefaultCertificateVerifyer','get_UseAlternateSSLDefaultValue','set_UseAlternateSSLDefaultValue')
+    'BestHTTP.HTTPRequest' = @('get_CustomCertificateVerifyer','set_CustomCertificateVerifyer','get_Exception','get_CurrentUri','get_UseAlternateSSL','set_UseAlternateSSL')
     'BestHTTP.OnBeforeHeaderSendDelegate' = @('Invoke')
     'BestHTTP.HTTPConnection' = @('Connect')
     'CDMLNBEJKKH' = @('.ctor','GPGHDDABLEF')
@@ -18,7 +18,7 @@ $targets = [ordered]@{
 }
 $found = @{}
 $tlsCount = 0
-$contract = '(ICertificateVerif(yer|ier)|TlsAuthentication|ServerCertificateValidat(or|ion)|ICertificateValidator)$'
+$contract = '(ICertificateVerifyer|TlsAuthentication|ServerCertificateValidat(or|ion)|ICertificateValidator)$'
 $policy = 'CertificateVerif|CertificateValid|AlternateSSL|TrustAnchor|TrustedRoot|RootCert|TrustStore|X509Store|CheckRevocation|HostnameVerif|CertificatePinn|CertificateHandler|X509ChainPolicy|RevocationMode|TlsClientFactory|TlsClientHandler|ValidateServerCertificate|VerifyServerCertificate|OnCertificateValidate'
 'TLS inventory lists candidates only. No runtime values or verifier methods are read or called.' 
 'Generated wrapper declarations only. Overloads do not establish native call arguments.'
@@ -30,10 +30,12 @@ foreach ($file in Get-ChildItem -LiteralPath $InteropPath -Filter '*.dll' -File)
         if ($file.BaseName -notmatch $primary -and
             !($assembly.MainModule.AssemblyReferences.Name -match 'BestHTTP|BouncyCastle')) { continue }
         "SCAN $($file.Name) MVID=$($assembly.MainModule.Mvid)"
-        $scanShape = $file.BaseName -match 'BestHTTP|BouncyCastle' -or
+        $scanShape = $file.BaseName -match 'BestHTTP|BouncyCastle|RecNet\.Runtime' -or
             ($assembly.MainModule.GetTypeReferences().Name -contains 'X509CertificateStructure')
         foreach ($candidate in $assembly.MainModule.GetTypes()) {
             $name = $candidate.FullName
+            $observed = $ObservedTypes -ccontains $name
+            if ($observed) { "TLS CLASS MATCH $($file.Name) $name" }
             $interfaces = foreach ($entry in $candidate.Interfaces) {
                 if ($entry.InterfaceType.FullName -match $contract) { $entry.InterfaceType.FullName }
             }
@@ -49,7 +51,7 @@ foreach ($file in Get-ChildItem -LiteralPath $InteropPath -Filter '*.dll' -File)
                     }
                 }
             }
-            if (!$shape -and !$interfaces -and $candidate.BaseType.FullName -notmatch $contract -and $name -notmatch $contract -and $name -notmatch $policy -and
+            if (!$observed -and !$shape -and !$interfaces -and $candidate.BaseType.FullName -notmatch $contract -and $name -notmatch $contract -and $name -notmatch $policy -and
                 $name -notmatch '^BestHTTP\.(HTTPManager|HTTPRequest|HTTPConnection)$') { continue }
             $tlsCount++
             "TLS TYPE $($file.Name) $name base=$($candidate.BaseType.FullName) interfaces=$($interfaces -join ',')"
@@ -63,7 +65,7 @@ foreach ($file in Get-ChildItem -LiteralPath $InteropPath -Filter '*.dll' -File)
                 if ($method.ReturnType.FullName -match $contract -or
                     ($method.Name -eq '.ctor' -and $name -match $contract) -or
                     $method.Name -match $policy -or $method.Name -match '^(IsValid|Validate|NotifyServerCertificate|GetAuthentication)$' -or
-                    ($interfaces -and $method.ReturnType.FullName -eq 'System.Boolean')) {
+                    (($observed -or $interfaces) -and $method.ReturnType.FullName -eq 'System.Boolean')) {
                     "TLS MEMBER $($method.FullName)"
                 }
             }
@@ -73,6 +75,10 @@ foreach ($file in Get-ChildItem -LiteralPath $InteropPath -Filter '*.dll' -File)
             if (!$type) { continue }
             foreach ($method in $type.Methods) {
                 if ($targets[$name] -cnotcontains $method.Name) { continue }
+                if ($name -eq 'Org.BouncyCastle.Crypto.Tls.ICertificateVerifyer' -and
+                    ($method.ReturnType.FullName -ne 'System.Boolean' -or $method.Parameters.Count -ne 2 -or
+                     $method.Parameters[0].ParameterType.FullName -ne 'Il2CppSystem.Uri' -or
+                     $method.Parameters[1].ParameterType.FullName -ne 'Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray`1<BestHTTP.SecureProtocol.Org.BouncyCastle.Asn1.X509.X509CertificateStructure>')) { continue }
                 if ($method.Name -eq '.ctor' -and $method.Parameters.Count -eq 1 -and
                     $method.Parameters[0].ParameterType.FullName -eq 'System.IntPtr') { continue }
                 $found["${name}::$($method.Name)"] = $true

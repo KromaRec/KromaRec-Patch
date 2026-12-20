@@ -5,6 +5,10 @@ using System.Reflection;
 
 namespace BestHTTP {
     internal class HTTPManager {
+#if !LOADER_API_CHECK
+        public static bool UseAlternateSSLDefaultValue => true;
+        public static readonly Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase DefaultCertificateVerifyer = new(1);
+#endif
         public static void SendRequest(HTTPRequest request) => SendRequestImpl(request);
         internal static void SendRequestImpl(HTTPRequest request) { }
     }
@@ -13,14 +17,10 @@ namespace BestHTTP {
 #if !LOADER_API_CHECK
         public static int Reads;
         public bool UseAlternateSSL { get { Reads++; return true; } }
-        public object CustomCertificateVerifyer => new SamplePolicy();
-        public object CustomServerCertificateValidator => throw new Exception("sensitive-example");
-        public Exception Exception => new InvalidOperationException("sensitive-example");
-        public sealed class SamplePolicy
-        {
-            public Il2CppSystem.Type GetIl2CppType() => new();
-            public override string ToString() => "sensitive-example";
-        }
+        public Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase CustomCertificateVerifyer = new(1);
+        public Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase Exception;
+        public Il2CppSystem.Uri RedirectUri;
+        public Il2CppSystem.Uri CurrentUri => RedirectUri ?? Uri;
 #endif
         public Il2CppSystem.Uri Uri;
         public HTTPMethods MethodType { get; set; }
@@ -75,7 +75,25 @@ namespace HarmonyLib {
     internal class HarmonyMethod { public HarmonyMethod(Type type, string name) {} }
     internal class Harmony { public Harmony(string id) {} public void UnpatchSelf() {} public void Patch(MethodBase target, HarmonyMethod prefix, HarmonyMethod postfix=null) {} }
 }
+namespace Il2CppInterop.Runtime.InteropTypes {
+    internal class Il2CppObjectBase {
+        public IntPtr Pointer { get; }
+        public IntPtr ObjectClass => Pointer;
+        internal Il2CppObjectBase(int id) { Pointer = new IntPtr(id); }
+        public override string ToString() => "sensitive-example";
+    }
+}
 namespace Il2CppInterop.Runtime {
+    internal static class IL2CPP {
+        // Process-lifetime metadata, as in the actual runtime.
+        static readonly IntPtr ns = System.Runtime.InteropServices.Marshal.StringToCoTaskMemUTF8("Test");
+        static readonly IntPtr policy = System.Runtime.InteropServices.Marshal.StringToCoTaskMemUTF8("SamplePolicy");
+        static readonly IntPtr error = System.Runtime.InteropServices.Marshal.StringToCoTaskMemUTF8("TlsFatalAlert");
+        public static IntPtr il2cpp_class_get_namespace(IntPtr klass) => ns;
+        public static IntPtr il2cpp_class_get_name(IntPtr klass) => klass.ToInt32() switch {
+            1 or 2 => policy, 3 => error, _ => throw new InvalidOperationException("sensitive-example")
+        };
+    }
     internal class DelegateSupport {
         public static bool FailConversion;
         public static Action BeforeFailure;
